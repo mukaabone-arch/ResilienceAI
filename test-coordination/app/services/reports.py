@@ -110,6 +110,12 @@ def closure_pdf(ctx: Ctx, event_id: UUID) -> tuple[bytes, str]:
     facts = [["Criticality", e["criticality"], "Category", e["category"]],
              ["Planned window", f"{_dt(e['planned_start_at'], tz)} to {_dt(e['planned_end_at'], tz, '%H:%M')} ({tz})", "Owner", rep.get("owner") or "-"],
              ["Actual window", f"{_dt(e['actual_start_at'], tz)} to {_dt(e['actual_end_at'], tz)}", "Test manager", rep.get("test_manager") or "-"]]
+    ex = rep.get("execution") or {}
+    if ex.get("mode_at_go_live") or ex.get("test_setting"):
+        mode = ex.get("mode_at_go_live") or "-"
+        if ex.get("test_setting"):
+            mode += f"; lowered to {ex['test_setting']} for this test ({ex.get('test_reason') or 'no reason given'})"
+        facts.append(["Execution mode", mode, "", ""])
     ft = Table([[P(a, cellb), P(b), P(c, cellb), P(d)] for a, b, c, d in facts], colWidths=[W * .16, W * .44, W * .14, W * .26])
     ft.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.3, LINE),
                             ("LEFTPADDING", (0, 0), (-1, -1), 3), ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
@@ -140,9 +146,10 @@ def closure_pdf(ctx: Ctx, event_id: UUID) -> tuple[bytes, str]:
                        [W * .6, W * .15, W * .25]))
 
     story.append(Paragraph("Activities", h2))
-    story.append(table(["Code", "Activity", "Status", "Completed"],
-                       [[a["code"], a["title"], a["status"], _dt(a["completed_at"], tz)] for a in rep["activities"]] or [["", "None", "", ""]],
-                       [W * .12, W * .5, W * .16, W * .22], colour_col=2))
+    story.append(table(["Code", "Activity", "Status", "How it was done", "Completed"],
+                       [[a["code"], a["title"] + (f" (note: {a['note']})" if a.get("note") else ""), a["status"],
+                         a.get("how") or "-", _dt(a["completed_at"], tz)] for a in rep["activities"]] or [["", "None", "", "", ""]],
+                       [W * .1, W * .36, W * .14, W * .22, W * .18], colour_col=2))
 
     ra, iss = t("test_remediation_actions"), t("test_issues")
     names = _names(ctx)

@@ -27,7 +27,13 @@ def body(m) -> dict:
 def me(ctx: Ctx = D):
     return {"user_id": ctx.me.user_id, "tenant_id": ctx.me.tenant_id, "display_name": ctx.me.display_name,
             "roles": sorted(ctx.me.roles), "is_external": ctx.me.is_external, "is_agent": ctx.me.is_agent,
-            "agent_scopes": sorted(ctx.me.agent_scopes) if ctx.me.is_agent else None}
+            "agent_scopes": sorted(ctx.me.agent_scopes) if ctx.me.is_agent else None,
+            "setup_needed": _setup_needed(ctx)}
+
+
+def _setup_needed(ctx: Ctx) -> bool:
+    from ..services import execution
+    return execution.setup_needed(ctx)
 
 
 @router.get("/users", tags=["directory"], summary="People in this tenant (for assignment pickers)")
@@ -418,6 +424,58 @@ def autonomy_decide(policy_id: UUID, data: sc.PolicyDecisionIn, ctx: Ctx = D):
 def autonomy_revoke(policy_id: UUID, data: sc.RevokeIn, ctx: Ctx = D):
     from ..services import autonomy
     return autonomy.revoke(ctx, policy_id, data.reason)
+
+
+# ---- Execution mode ----
+@router.get("/execution-mode", tags=["execution mode"], summary="The organisation's execution mode, business services, history")
+def execution_overview(ctx: Ctx = D):
+    from ..services import execution
+    return execution.overview(ctx)
+
+
+@router.post("/execution-mode/setup", tags=["execution mode"], summary="First-run choice (administrator or CISO)")
+def execution_setup(data: sc.ExecutionSetupIn, ctx: Ctx = D):
+    from ..services import execution
+    return execution.setup(ctx, data.mode, data.reason)
+
+
+@router.post("/execution-mode/changes", status_code=201, tags=["execution mode"],
+             summary="Less automation: at once (CISO or administrator). More: a proposal the CISO approves")
+def execution_change(data: sc.ExecutionChangeIn, ctx: Ctx = D):
+    from ..services import execution
+    return execution.change(ctx, data.mode, data.reason, data.apply_to_live)
+
+
+@router.post("/execution-mode/changes/{change_id}/decision", tags=["execution mode"], summary="The CISO decides a proposal")
+def execution_decide(change_id: UUID, data: sc.ExecutionDecisionIn, ctx: Ctx = D):
+    from ..services import execution
+    return execution.decide(ctx, change_id, data.approve, data.note)
+
+
+@router.post("/execution-mode/changes/{change_id}/withdraw", tags=["execution mode"], summary="Take a proposal back")
+def execution_withdraw(change_id: UUID, ctx: Ctx = D):
+    from ..services import execution
+    return execution.withdraw(ctx, change_id)
+
+
+@router.put("/business-services/{service_id}/execution-mode", tags=["execution mode"],
+            summary="Set a business service lower than the organisation (or lift it: CISO)")
+def execution_service(service_id: UUID, data: sc.ScopedModeIn, ctx: Ctx = D):
+    from ..services import execution
+    return execution.set_service_mode(ctx, service_id, data.mode, data.reason, data.apply_to_live)
+
+
+@router.get("/test-events/{event_id}/execution-mode", tags=["execution mode"], summary="The mode that applies to a test")
+def execution_test(event_id: UUID, ctx: Ctx = D):
+    from ..services import execution
+    return execution.for_test(ctx, event_id)
+
+
+@router.put("/test-events/{event_id}/execution-mode", tags=["execution mode"],
+            summary="Set a test lower (its test manager, at once, with a reason), or lift it back")
+def execution_test_set(event_id: UUID, data: sc.ScopedModeIn, ctx: Ctx = D):
+    from ..services import execution
+    return execution.set_test_mode(ctx, event_id, data.mode, data.reason)
 
 
 # ---- Activity updates and the bank's own agents ----

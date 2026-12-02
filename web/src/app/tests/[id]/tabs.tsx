@@ -9,6 +9,7 @@ import { DependencyMap } from "@/components/DependencyMap";
 import { useEvidenceUpload } from "@/components/EvidenceUpload";
 import { LessonsPanel } from "@/components/Lessons";
 import { RUN_ACTIVE, RunbookButtons, RunbookLine, RunRequest } from "@/components/Runbook";
+import { TestModePanel } from "@/components/ExecutionMode";
 import { PrecheckDetails, PrecheckLine, openWarnings, type Finding } from "@/components/Precheck";
 import { ReadinessGate } from "@/components/ReadinessGate";
 import { ErrorNotice, Loading, Panel, Pill, useAction, useDialog } from "@/components/ui";
@@ -96,6 +97,7 @@ export function OverviewTab(ctx: Ctx) {
         )}
         {(ev.objectives || ev.description) && <Panel title="Objectives"><p className="small">{ev.objectives || ev.description}</p></Panel>}
         <RecoveryTargets {...ctx} />
+        {!me.is_external && <TestModePanel eventId={ev.id} onChanged={ctx.reloadEvent} />}
       </div>
     </div>
   );
@@ -181,7 +183,7 @@ export function ActivitiesTab(ctx: Ctx) {
                 <tr key={a.id}>
                   <td><span className="code">{a.activity_code}</span><div className="title" style={{ fontSize: "var(--t-sm)" }}>{a.title}</div>
                     {a.blocked_reason && <div className="sub" style={{ color: "var(--blocked)" }}>{a.blocked_reason}</div>}
-                    <RunbookLine a={a} />
+                    <RunbookLine a={a} mode={ev.execution?.mode} />
                     {!me.is_external && <RunRequest a={a} ev={ev} meId={me.user_id} run={run} />}</td>
                   <td>{a.owner_name ? <>{a.owner_name.replace(/ \(agent\)$/, "")}{/ \(agent\)$/.test(a.owner_name) && <span className="agent-tag">AI agent</span>}</>
                     : <span className="muted">Unassigned</span>}</td>

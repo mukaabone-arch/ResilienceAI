@@ -351,3 +351,25 @@ class PolicyDecisionIn(Model):
 
 class RevokeIn(Model):
     reason: str = Field(min_length=1, max_length=2000)
+
+
+class ExecutionSetupIn(Model):
+    mode: str = Field(pattern="^(Manual|Assisted|Automated)$")
+    reason: Optional[str] = Field(default=None, max_length=2000)
+
+
+class ExecutionChangeIn(Model):
+    mode: str = Field(pattern="^(Manual|Assisted|Automated)$")
+    reason: str = Field(min_length=1, max_length=2000)
+    apply_to_live: bool = False
+
+
+class ExecutionDecisionIn(Model):
+    approve: bool
+    note: str = Field(min_length=1, max_length=2000)
+
+
+class ScopedModeIn(Model):
+    mode: Optional[str] = Field(default=None, pattern="^(Manual|Assisted)$")
+    reason: str = Field(min_length=1, max_length=2000)
+    apply_to_live: bool = False

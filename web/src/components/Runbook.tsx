@@ -17,9 +17,16 @@ const RUN_TEXT: Record<string, string> = {
 };
 const LIVE_STAGES = ["Mobilising", "Readiness", "Ready", "Live"];
 
-export function RunbookLine({ a }: { a: any }) {
+const HOW: Record<string, string> = { ManualAfterFailedRun: "Completed by hand after the runbook failed",
+  ManualRunbookUnused: "Completed by hand without the runbook" };
+
+export function RunbookLine({ a, mode }: { a: any; mode?: string }) {
   const rb = a.runbook;
   if (!rb) return null;
+  if (HOW[a.completed_how]) return (
+    <div className="rb-line"><span className="rb-tag">Runbook</span><span className="rb-name">{rb.job_template}</span>
+      <span className="rb-soft">{HOW[a.completed_how]}{a.completed_note ? `: ${a.completed_note}` : ""}</span></div>
+  );
   const r = rb.last_run;
   const cls = !r ? "" : RUN_ACTIVE.includes(r.status) ? "running" : r.status === "Successful" ? "ok" : "bad";
   return (
@@ -37,7 +44,10 @@ export function RunbookLine({ a }: { a: any }) {
       {r?.status === "Successful" && r.evidence_id && <span className="rb-soft">output attached as evidence</span>}
       {r && <span className="rb-soft">{r.approved_by_name ? `approved by ${r.approved_by_name}`
         : `started under autonomy policy v${r.policy_version} (${r.policy_rule})`}{rb.runs > 1 ? `, run ${r.attempt}` : ""}</span>}
-      {rb.launch_mode === "auto" && !r && <span className="rb-soft">starts on its own when prerequisites are done</span>}
+      {mode === "Manual" ? <span className="rb-soft">off: this test runs in Manual mode</span>
+        : rb.launch_mode === "auto" && !r && <span className="rb-soft">{mode === "Automated" ? "starts on its own when prerequisites are done" : "waits for a person's approval (test is Assisted)"}</span>}
+      {r && !RUN_ACTIVE.includes(r.status) && r.status !== "Successful" && !["Submitted", "Completed"].includes(a.status) &&
+        <span className="rb-soft">you can still complete it by hand, with evidence and a note</span>}
     </div>
   );
 }
@@ -87,6 +97,7 @@ export function RunbookButtons({ a, ev, meId, canManage, run }: {
   const active = r && RUN_ACTIVE.includes(r.status);
   const stageOk = LIVE_STAGES.includes(ev.lifecycle_status);
   const closed = ["Closure", "Closed", "Cancelled"].includes(ev.lifecycle_status);
+  const manual = ev.execution?.mode === "Manual";
   const out: React.ReactNode[] = [];
 
   async function launch() {
@@ -104,11 +115,11 @@ export function RunbookButtons({ a, ev, meId, canManage, run }: {
     if (v) run(() => api("POST", `/automation-runs/${r.id}/cancel`), "Cancellation sent to Ansible");
   }
 
-  if (rb && (isOwner || canManage) && !active && stageOk && !["Submitted", "Completed"].includes(a.status)) {
+  if (rb && !manual && (isOwner || canManage) && !active && stageOk && !["Submitted", "Completed"].includes(a.status)) {
     out.push(<button key="run" className="btn primary" onClick={launch}>{r ? "Run again" : "Run in Ansible"}</button>);
   }
   if (active && (isOwner || canManage)) out.push(<button key="stop" className="btn danger" onClick={stop}>Cancel run</button>);
-  if (canManage && !closed && !active) {
+  if (canManage && !closed && !active && !manual) {
     out.push(<button key="link" className="btn quiet" onClick={() => setLinking(true)}>{rb ? "Change runbook" : "Link runbook"}</button>);
   }
   return <>{out}{node}{linking && <LinkDialog a={a} onDone={(msg) => { setLinking(false); if (msg) run(async () => undefined, msg); }} />}</>;

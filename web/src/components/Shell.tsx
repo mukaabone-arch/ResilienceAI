@@ -188,6 +188,10 @@ function Shell({ children, sso = false, breakGlass }: { children: ReactNode; sso
         </div>
       </aside>
       <main className="main">
+        {me?.setup_needed && path !== "/setup" && me.roles?.some((r: string) => ["EnterpriseProgrammeAdministrator", "CISO"].includes(r)) && (
+          <div className="setup-banner" role="status"><span><strong>Finish setting up:</strong> choose how your tests are executed (manually, with approved runbooks, or automated).</span>
+            <Link href="/setup" className="btn primary">Choose now</Link></div>
+        )}
         {/* Pages render only once the person is known, and all read the same identity. */}
         {me ? <MeContext.Provider value={me}>{children}</MeContext.Provider> : <p className="muted small">Loading…</p>}
       </main>

@@ -271,10 +271,16 @@ def get_event_overview(ctx: Ctx, event_id: UUID) -> dict:
         series = {**dict(meta), "occurrences": siblings(ctx, ev["series_id"])} if meta else None
     return {**ev, "series": series, "allowed_actions": lc.allowed_actions(S(ev["lifecycle_status"])),
             "can_manage": authz.can_manage_event(ctx, ev),
+            "execution": _execution(ctx, ev),
             "readiness": gate.__dict__, "activity_counts": act, "open_blockers": blockers,
             "go_decision_valid": valid_approval(ctx, event_id, AT.GO_NO_GO) is not None,
             "stakeholder_count": len(active_stakeholders(ctx, event_id)),
             "upcoming_milestones": upcoming, "generated_at": now()}
+
+
+def _execution(ctx: Ctx, ev: dict) -> dict:
+    from .execution import effective
+    return effective(ctx.conn, ev)
 
 
 def update_event(ctx: Ctx, event_id: UUID, data: dict) -> dict:
@@ -461,6 +467,8 @@ def transition(ctx: Ctx, event_id: UUID, action: str, *, reason: str | None = No
         values["outcome"] = outcome.value
     if action == "start":
         values["actual_start_at"] = now()
+        from .execution import base_mode
+        values["mode_at_go_live"] = base_mode(ctx.conn, ev)[0]       # frozen: later changes land on tests not yet live
     if action in ("complete", "abort"):
         values["actual_end_at"] = now()
 
@@ -527,6 +535,7 @@ def set_outcome(ctx: Ctx, event_id: UUID, outcome: str, summary: str | None, exp
 
 def build_snapshot(ctx: Ctx, ev: dict) -> dict:
     """Freeze scope, schedule, participants, decisions, results and approvals at closure (§15)."""
+    from .execution import how_label
     def rows(table, *conds, order=None):
         tb = t(table)
         q = select(tb).where(and_(*[c(tb) for c in conds]))
@@ -547,8 +556,11 @@ def build_snapshot(ctx: Ctx, ev: dict) -> dict:
         "participants": [{"name": names.get(s["user_id"]), "role": s["event_role"], "status": s["assignment_status"],
                           "active": s["is_active"], "acknowledged_at": s["acknowledged_at"]} for s in stake],
         "activities": [{"code": a["activity_code"], "title": a["title"], "status": a["status"],
-                        "completed_at": a["completed_at"], "review": a["review_status"]}
+                        "completed_at": a["completed_at"], "review": a["review_status"],
+                        "how": how_label(ctx, a), "mode": a["completed_mode"], "note": a["completed_note"]}
                        for a in rows("test_activities", by_event, order=lambda tb: tb.c.activity_code)],
+        "execution": {"mode_at_go_live": ev.get("mode_at_go_live"), "test_setting": ev.get("execution_mode"),
+                      "test_reason": ev.get("execution_mode_reason")},
         "readiness": [{"title": r["title"], "status": r["status"], "mandatory": r["is_mandatory"]}
                       for r in rows("test_readiness_items", by_event)],
         "decisions": [{"type": a["approval_type"], "decision": a["decision"], "by": names.get(a["approver_user_id"]),

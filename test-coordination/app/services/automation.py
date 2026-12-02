@@ -103,6 +103,13 @@ def link(ctx: Ctx, activity_id: UUID, *, integration_id: UUID, job_template_id: 
         raise Conflict("This test is closing or closed; runbooks can't be linked now")
     if launch_mode not in ("approve", "auto"):
         raise Unprocessable("launch_mode must be approve or auto")
+    from .execution import effective
+    mode = effective(ctx.conn, ev)
+    if mode["mode"] == "Manual":
+        raise Conflict(f"Runbooks are off for this test: its execution mode is Manual (set by {mode['source']})")
+    if launch_mode == "auto" and mode["mode"] != "Automated":
+        raise Conflict(f"This test's execution mode is {mode['mode']} (set by {mode['source']}), so runbooks run only "
+                       "when a person approves each run. Link it to run on a person's approval.")
     if not act["stakeholder_id"]:
         raise Unprocessable("Assign the activity to a person first: someone stays accountable for what the runbook does")
     if _active_run(ctx, activity_id):
@@ -196,6 +203,8 @@ def run(ctx: Ctx, activity_id: UUID) -> dict:
 
 def preflight(ctx: Ctx, act: dict, ev: dict) -> None:
     """What must be true for any run, however it is approved."""
+    from .execution import require_runbooks_allowed
+    require_runbooks_allowed(ctx.conn, ev)
     if S(ev["lifecycle_status"]) not in (S.MOBILISING, S.READINESS, S.READY, S.LIVE):
         raise Conflict(f"Runbooks can run while a test is being prepared or is live, not while it is {ev['lifecycle_status']}")
     if act["status"] in (A.SUBMITTED.value, A.COMPLETED.value):

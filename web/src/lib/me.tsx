@@ -4,7 +4,8 @@ import { createContext, useContext } from "react";
 
 /** The signed-in person, loaded once by the Shell and shared by every page,
  *  so the sidebar and the page can never disagree about who is acting. */
-export type Me = { user_id: string; tenant_id: string; display_name: string; roles: string[]; is_external: boolean };
+export type Me = { user_id: string; tenant_id: string; display_name: string; roles: string[]; is_external: boolean;
+  is_agent?: boolean; setup_needed?: boolean };
 
 export const MeContext = createContext<Me | null>(null);
 
