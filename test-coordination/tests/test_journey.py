@@ -196,6 +196,7 @@ def test_core_banking_journey(journey, as_):
 
     started = tm.post(f"/test-events/{eid}/start", expect=200).json()
     assert started["lifecycle_status"] == "Live" and started["actual_start_at"]
+    assert started["mode_at_go_live"] == "Assisted"                   # frozen at go-live (the default mode)
 
     # Live: announcements, milestones, status log, pause/resume with approval
     tm.post(f"/test-events/{eid}/announcements", expect=201, json={"message": "Failover window open. Ops bridge: +91-xx"})
@@ -237,6 +238,8 @@ def test_core_banking_journey(journey, as_):
     # QA-13: closure blocked — evidence review pending, measurements unvalidated, findings, approvals...
     tm.put(f"/test-events/{eid}/outcome", expect=200, json={"outcome": "Partial", "summary": "RTO met; RPO missed by 7 min"})
     rep = tm.get(f"/test-events/{eid}/closure-report", expect=200).json()
+    assert rep["execution"]["mode_at_go_live"] == "Assisted"
+    assert all("how" in a for a in rep["activities"])
     assert rep["status"] == "draft"
     blockers = " | ".join(rep["blockers"])
     assert "evidence item(s) awaiting review" in blockers and "not validated" in blockers

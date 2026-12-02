@@ -169,6 +169,9 @@ def update_activity(ctx: Ctx, activity_id: UUID, data: dict) -> dict:
         except aw.ActivityTransitionError as e:
             raise Conflict(str(e)) from e
         values.update(status=new_status.value, review_status=new_review.value)
+        if new_status in (A.SUBMITTED, A.COMPLETED) and act["status"] not in (A.SUBMITTED.value, A.COMPLETED.value):
+            from .execution import record_completion
+            values.update(record_completion(ctx, act, ev, data.get("comment")))
         if new_status == A.COMPLETED:
             values["completed_at"] = now()
         if new_status == A.BLOCKED:

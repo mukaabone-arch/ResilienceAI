@@ -368,7 +368,9 @@ The compose file is a complete single-host deployment for demos and internal tes
    titles. Every AI result is logged in `ai_activity_records` with its prompt version and, for evidence, whether the
    reviewer agreed; the Reports page shows the agreement rate. Tested against `claude-sonnet-5-5`; current models
    reject non-default `temperature`, so none is sent.
-8. **Monitoring.** Done in the app: `/health/deep` and the System health panel (see "Monitoring"). Still to set up
+8. **Execution mode.** Agree with the CISO which mode to start in (Assisted is the usual start) and whether any
+   business service starts lower; the first administrator or CISO to sign in records it on the setup screen.
+9. **Monitoring.** Done in the app: `/health/deep` and the System health panel (see "Monitoring"). Still to set up
    with the bank: container logs to the SIEM, and alerts wired to `/health/deep`.
 
 ## Runbook automation (Ansible Automation Platform)
@@ -467,7 +469,8 @@ approval (the run is recorded as approved by them), **Decline** needs a note. Re
 ## Autonomy policy (model-risk committee proposes, CISO approves)
 
 By default every runbook run needs a person's approval. The **autonomy policy** is how the bank allows specific runs
-without one. It lives on the **Governance** page:
+without one, and it only takes effect while the execution mode is **Automated** (see "Execution mode" below). It
+lives on the **Governance** page:
 
 1. A member of the **model-risk committee** (role `ModelRiskCommittee`) drafts the policy: one or more narrow rules and
    the committee's rationale, with a review date at most 12 months ahead, and proposes it.
@@ -490,6 +493,42 @@ Every such run records the policy version and rule ("started under autonomy poli
 so it traces back to the CISO's approval, and the activity's owner, the test manager and the agent's accountable person
 are told. Policy drafts, proposals, decisions and revocations are in the audit trail and logged at WARNING for the SIEM.
 Add the two roles to the Entra app registration (see "App roles" above) and assign them to the right people.
+
+## Execution mode (Manual, Assisted, Automated)
+
+The organisation chooses how far runbook automation may go, and can change it later, for example after a change in
+its control environment:
+
+| Mode | What happens |
+| --- | --- |
+| Manual | Runbooks are off: they can't be linked or run, and agents can't ask for runs. People do the steps and upload evidence. |
+| Assisted | Runbooks run only when a named person approves each run. This is the default, and what applies until setup. |
+| Automated | Runbooks can also start on their own, or be approved for agents, within the autonomy policy in force. |
+
+**Setup.** The first time an administrator or the CISO signs in, a banner asks them to choose (`/setup`). Manual or
+Assisted applies at once. Choosing Automated applies Assisted and sends the request to the CISO.
+
+**Changing it** (Governance page):
+- *Less automation* takes effect at once, set by the CISO or an administrator with a reason. Run requests waiting on
+  tests that become Manual expire. Jobs already running are not stopped; their owners and test managers are told.
+- *More automation* is proposed by the model-risk committee or an administrator and approved or rejected by the CISO,
+  with a note. Nobody decides their own request, and one proposal waits at a time.
+
+**Lower ceilings.** A business service can be set lower than the organisation (CISO, administrator or programme
+manager; only the CISO lifts it). A test takes the lowest setting among the business services in its scope. A test
+manager can lower their own test at once, with a reason shown on the test; they can return it before go-live, and
+once it is live only the CISO or an administrator can. Nothing can be set higher than the organisation.
+
+**Live tests keep their mode.** The mode is frozen when a test goes live, so a change lands on tests that haven't
+started. Whoever makes a change can choose to apply it to live tests too; the test's timeline records it.
+
+**Manual fallback, in every mode.** A step whose runbook failed, or wasn't used, can still be completed by hand: the
+owner uploads evidence and adds a note saying what they did instead. Each step records how it was done (Runbook,
+approved by a named person or by policy; Manual; Manual after a failed run; Manual without the runbook) and the mode at
+the time, and the closure report shows both, with the test's mode at go-live.
+
+Every change is in the audit trail and logged at WARNING for the SIEM. Data: migration 015
+(`execution_mode_changes`, columns on `business_services`, `test_events` and `test_activities`).
 
 ## Monitoring
 

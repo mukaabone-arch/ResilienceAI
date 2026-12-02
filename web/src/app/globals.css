@@ -767,3 +767,29 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .gov-tpls label { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-control); font-size: var(--t-sm); cursor: pointer; }
 .gov-tpls label.on { border-color: var(--action); background: var(--action-tint); }
 .gov-tpls .block { display: block; }
+
+/* Execution mode */
+.mode-tag { display: inline-block; font-size: var(--t-xs); font-weight: 700; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.01em; }
+.mode-tag.manual { background: var(--idle-tint); color: var(--ink-2); }
+.mode-tag.assisted { background: var(--waiting-tint); color: var(--waiting); }
+.mode-tag.automated { background: var(--ready-tint); color: var(--ready); }
+.mode-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mode-scale { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mode-step { border: 1px solid var(--line); border-radius: var(--r-control); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; color: var(--ink-3); }
+.mode-step strong { color: var(--ink-2); }
+.mode-step.on { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); color: var(--ink-2); }
+.mode-step.on strong { color: var(--action); }
+.mode-proposal { margin-top: 12px; padding: 10px 12px; border-radius: var(--r-control); background: var(--waiting-tint);
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.gov-section { font-size: var(--t-md, 1rem); margin: 18px 0 0; }
+.setup-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 16px;
+  padding: 10px 14px; border-radius: var(--r-control); background: var(--waiting-tint); font-size: var(--t-sm); }
+.setup-card { max-width: 720px; border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; background: var(--surface, #fff); }
+.setup-card h2 { margin: 0 0 6px; }
+.setup-options { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }
+.setup-option { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--r-control); padding: 12px 14px; cursor: pointer; }
+.setup-option.on { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
+.setup-option input { margin-top: 3px; }
+@media (max-width: 720px) { .mode-scale { grid-template-columns: 1fr; } }
+.setup-option > span { display: flex; flex-direction: column; gap: 2px; }
+.setup-option .block { display: block; }

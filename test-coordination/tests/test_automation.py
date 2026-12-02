@@ -105,7 +105,7 @@ def test_templates_and_linking_rules(as_, world):
                          json={"integration_id": world["iid"], "job_template_id": 12})
     r = as_("meera.tm").put(f"/test-activities/{world['acts']['DB-1']['id']}/runbook", expect=409,
                             json={"integration_id": world["iid"], "job_template_id": 12, "launch_mode": "auto"})
-    assert "CISO" in r.json()["error"]
+    assert "person approves each run" in r.json()["error"]
     assert "Prompt on launch" in link(as_, world, "APP-1", template=14, expect=422).json()["error"]
     assert "resilienceai_" in link(as_, world, "DB-1", extra={"resilienceai_run": "x"}, expect=422).json()["error"]
     rb = link(as_, world, "DB-1").json()

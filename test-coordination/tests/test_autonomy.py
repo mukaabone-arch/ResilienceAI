@@ -40,6 +40,20 @@ def no_policy_left_over():
     yield
 
 
+@pytest.fixture(scope="module", autouse=True)
+def automated_mode(seeded):
+    """Runs without a person need the organisation's execution mode to be Automated."""
+    tid, uid = seeded["A"]["tenant"], seeded["A"]["priya.admin"]
+    clear = text("UPDATE execution_mode_changes SET status = 'Superseded' WHERE tenant_id = :t AND status IN ('InForce', 'Proposed')")
+    with worker_engine().begin() as c:
+        c.execute(clear, {"t": tid})
+        c.execute(text("INSERT INTO execution_mode_changes (tenant_id, mode, status, reason, requested_by, in_force_from) "
+                       "VALUES (:t, 'Automated', 'InForce', 'autonomy tests', :u, now())"), {"t": tid, "u": uid})
+    yield
+    with worker_engine().begin() as c:
+        c.execute(clear, {"t": tid})
+
+
 @pytest.fixture(scope="module")
 def world(client, as_, seeded):
     ids = seeded["A"]

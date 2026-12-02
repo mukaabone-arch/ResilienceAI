@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { ExecutionModePanel } from "@/components/ExecutionMode";
 import { ErrorNotice, Loading, Panel, useAction, useDialog } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
 import { fmtDate, fmtDateTime } from "@/lib/format";
@@ -59,6 +60,8 @@ export default function Governance() {
       <Head />
       {feedback}
       <div className="stack">
+        <ExecutionModePanel />
+        <h2 className="gov-section">Autonomy policy</h2>
         <Panel title="In force" meta={data.in_force ? `Version ${data.in_force.version}` : undefined}
           action={data.in_force && data.can_revoke ? <button className="btn danger" onClick={() => revoke(data.in_force!)}>Revoke</button> : null}>
           {data.in_force ? <PolicyBody p={data.in_force} /> : (
@@ -118,8 +121,8 @@ function Head() {
   return (
     <div className="page-head"><div>
       <h1>Governance</h1>
-      <p>Which runbooks may run without a person approving each run. The model-risk committee proposes; the CISO decides.
-        Anything no rule covers needs a person, and every run records who or which rule allowed it.</p>
+      <p>How far runbook automation may go, and which runbooks may run without a person approving each run. The
+        model-risk committee proposes more automation; the CISO decides. Less automation takes effect at once.</p>
     </div></div>
   );
 }

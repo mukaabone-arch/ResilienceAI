@@ -62,6 +62,11 @@ def in_force(conn) -> dict | None:
 def permits(conn, *, kind: str, integration_id: UUID, job_template_id: int, event: dict,
             agent_id: UUID | None = None) -> tuple[dict | None, dict | None, str]:
     """(policy, rule, why) for a run without a person's approval. kind is "auto_launch" or "agent_request"."""
+    from .execution import effective
+    mode = effective(conn, event)
+    if mode["mode"] != "Automated":
+        return None, None, (f"This test's execution mode is {mode['mode']} (set by {mode['source']}), so every run "
+                            "needs a person's approval")
     pol = in_force(conn)
     if pol is None:
         return None, None, "No autonomy policy is in force (proposed by the model-risk committee, approved by the CISO)"
