@@ -377,7 +377,7 @@ def set_test_mode(ctx: Ctx, event_id: UUID, mode: str | None, reason: str | None
         execution_mode_set_at=now()).returning(e)).mappings().one())
     audit.record(ctx, "execution_mode.test_set", "Event", event_id, event_id=event_id,
                  old={"mode": old}, new={"mode": mode, "reason": why})
-    log(ctx, event_id, "Decision", f"Execution mode for this test " +
+    log(ctx, event_id, "Decision", "Execution mode for this test " +
         (f"set to {mode}" if mode else f"returned to {base} (set by {source})") + f" by {ctx.me.display_name}: {why}")
     if mode is not None:
         _after_pull_back(ctx, [new], why)
