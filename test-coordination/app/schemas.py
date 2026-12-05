@@ -393,3 +393,7 @@ class CoveragePolicyItem(Model):
 
 class CoveragePolicyIn(Model):
     items: list[CoveragePolicyItem]
+
+
+class ContactIn(Model):
+    phone: Optional[str] = Field(default=None, max_length=40)

@@ -7,6 +7,8 @@
         Provision a person by email. Their first Microsoft sign-in links their Entra account.
         Roles are optional when Entra app roles are used (ENTRA_ROLES_FROM_TOKEN=true).
 
+    Add --phone '+91 98200 12345' to give the person's number for offline packs (they can also add it themselves).
+
     python -m scripts.entra status BANK
         Show the linked directory and who has signed in.
 """
@@ -42,6 +44,7 @@ def main(argv: list[str] | None = None) -> None:
     add.add_argument("roles", nargs="*")
     add.add_argument("--department")
     add.add_argument("--external", action="store_true")
+    add.add_argument("--phone", help="contact number for offline packs, e.g. '+91 98200 12345'")
     status = sub.add_parser("status", help="show the linked directory and sign-in state")
     status.add_argument("code")
     args = ap.parse_args(argv)
@@ -58,10 +61,10 @@ def main(argv: list[str] | None = None) -> None:
                 sys.exit(f"Unknown role(s): {', '.join(bad)}. Valid: {', '.join(sorted(valid))}")
             email = args.email.strip().lower()
             # Until the first sign-in, the email stands in as the subject; sign-in replaces it with the Entra object id.
-            conn.execute(text("""INSERT INTO users (tenant_id, idp_subject, display_name, email, department, roles, is_external)
-                                 VALUES (:t, :s, :n, :e, :d, :r, :x)"""),
+            conn.execute(text("""INSERT INTO users (tenant_id, idp_subject, display_name, email, department, roles, is_external, phone)
+                                 VALUES (:t, :s, :n, :e, :d, :r, :x, :p)"""),
                          {"t": tn["id"], "s": f"pending:{email}", "n": args.name, "e": email,
-                          "d": args.department, "r": args.roles, "x": args.external})
+                          "d": args.department, "r": args.roles, "x": args.external, "p": args.phone})
             print(f"Added {args.name} <{email}> to {tn['name']}; they can now sign in with Microsoft")
         else:
             print(f"{tn['name']}: Entra directory {tn['entra_tenant_id'] or 'not linked'}")

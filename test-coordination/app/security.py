@@ -166,7 +166,8 @@ def _user_for(conn: Connection, ident: Identity) -> dict | None:
     if not ident.claims:
         return dict(row) if row else None
     s = config.settings
-    if row is None and s.entra_bind_by_email:
+    from .site import read_only
+    if row is None and s.entra_bind_by_email and not read_only():     # first sign-in links the person: primary only
         emails = {str(ident.claims.get(k, "")).strip().lower() for k in ("preferred_username", "email", "upn")} - {""}
         if emails:
             cand = conn.execute(select(u).where(func.lower(u.c.email).in_(emails), u.c.idp_bound_at.is_(None))).mappings().first()
@@ -180,7 +181,8 @@ def _user_for(conn: Connection, ident: Identity) -> dict | None:
         valid = {r.value for r in Role}
         roles = sorted(set(map(str, ident.claims["roles"])) & valid)
         if roles != sorted(row["roles"] or []):
-            conn.execute(update(u).where(u.c.id == row["id"]).values(roles=roles))
+            if not read_only():
+                conn.execute(update(u).where(u.c.id == row["id"]).values(roles=roles))
             row = {**row, "roles": roles}
     return dict(row)
 

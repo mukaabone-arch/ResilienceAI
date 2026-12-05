@@ -81,7 +81,15 @@ class Settings:
     # code, a second holder's approval, and a time limit. Off unless the bank turns it on.
     break_glass: str = os.getenv("BREAK_GLASS", "off")
     break_glass_minutes: int = int(os.getenv("BREAK_GLASS_MINUTES", "60"))
+    # This instance's site. A standby site reads a database replica and runs with READ_ONLY=on (see app/site.py).
+    read_only: str = os.getenv("READ_ONLY", "off")
+    site_name: str = os.getenv("SITE_NAME", "")
+    site_role: str = os.getenv("SITE_ROLE", "primary")
 
+
+    @property
+    def read_only_on(self) -> bool:
+        return self.read_only.lower() in ("on", "true", "1", "yes")
 
     @property
     def break_glass_on(self) -> bool:
@@ -111,6 +119,10 @@ def check_production(s: Settings = settings) -> list[str]:
         problems.append("DATABASE_URL uses the development password")
     if s.auth_mode == "oidc" and not (s.entra_client_id and s.entra_tenant_id):
         problems.append("AUTH_MODE=oidc needs ENTRA_CLIENT_ID and ENTRA_TENANT_ID")
+    if s.site_role not in ("primary", "standby"):
+        problems.append("SITE_ROLE must be primary or standby")
+    if s.site_role == "standby" and not s.read_only_on:
+        problems.append("A standby site runs with READ_ONLY=on until it is promoted (then set SITE_ROLE=primary)")
     if s.break_glass_on and not 15 <= s.break_glass_minutes <= 240:
         problems.append("BREAK_GLASS_MINUTES must be between 15 and 240")
     if s.notify_mode == "m365" and not (s.graph_tenant_id and s.graph_client_id and s.graph_client_secret and s.graph_sender):

@@ -11,6 +11,7 @@ import { LessonsPanel } from "@/components/Lessons";
 import { RUN_ACTIVE, RunbookButtons, RunbookLine, RunRequest } from "@/components/Runbook";
 import { TestModePanel } from "@/components/ExecutionMode";
 import { ChecklistImport } from "@/components/ChecklistImport";
+import { OfflinePackPanel } from "@/components/OfflinePack";
 import { PrecheckDetails, PrecheckLine, openWarnings, type Finding } from "@/components/Precheck";
 import { ReadinessGate } from "@/components/ReadinessGate";
 import { ErrorNotice, Loading, Panel, Pill, useAction, useDialog } from "@/components/ui";
@@ -98,6 +99,7 @@ export function OverviewTab(ctx: Ctx) {
         )}
         {(ev.objectives || ev.description) && <Panel title="Objectives"><p className="small">{ev.objectives || ev.description}</p></Panel>}
         <RecoveryTargets {...ctx} />
+        {!me.is_external && ev.lifecycle_status !== "Cancelled" && <OfflinePackPanel eventId={ev.id} code={ev.event_code} />}
         {!me.is_external && <TestModePanel eventId={ev.id} onChanged={ctx.reloadEvent} />}
       </div>
     </div>

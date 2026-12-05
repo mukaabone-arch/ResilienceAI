@@ -13,6 +13,10 @@ from ..domain import audit_chain
 from ..security import Ctx
 
 
+import logging
+
+log = logging.getLogger("resilienceai.audit")
+
 def _jsonable(v: Any) -> Any:
     if v is None:
         return None
@@ -23,6 +27,15 @@ def record(ctx: Ctx, action: str, entity_type: str, entity_id: UUID | None, *,
            event_id: UUID | None = None, old: dict | None = None, new: dict | None = None,
            actor: UUID | None | str = "me") -> dict:
     a = t("test_event_audit")
+    from ..site import read_only
+    if read_only():
+        # A read-only site can't append to the chain (its database is a replica): the entry goes to the log, which
+        # the SIEM keeps. Only reads happen here, such as a download of evidence or an offline pack.
+        log.warning("audit on read-only site (not stored in the chain): %s", {
+            "tenant": str(ctx.me.tenant_id), "actor": str(ctx.me.user_id), "action": action, "entity_type": entity_type,
+            "entity_id": str(entity_id) if entity_id else None, "event_id": str(event_id) if event_id else None,
+            "new": _jsonable(new)})
+        return {"action": action, "stored": False}
     # Serialise chain appends per tenant for this transaction.
     ctx.conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"audit:{ctx.me.tenant_id}"})
     last = ctx.conn.execute(

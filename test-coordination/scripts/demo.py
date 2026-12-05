@@ -100,6 +100,11 @@ def main() -> None:
             ids[key] = conn.execute(text("INSERT INTO business_services (tenant_id, code, name, criticality) "
                                          "VALUES (:t, :c, :n, :k) RETURNING id"),
                                     {"t": ids["tenant"], "c": code, "n": name, "k": crit}).scalar_one()
+        # Demo phone numbers (fictitious) so the offline pack shows how contacts look; real people add their own.
+        for i, sub in enumerate(("meera.tm", "arjun.pm", "rahul.dba", "kiran.net", "deepa.app", "farah.biz", "sana.lead",
+                                 "anita.infra", "vikram.owner", "rohan.risk"), start=11):
+            conn.execute(text("UPDATE users SET phone = :p WHERE tenant_id = :t AND idp_subject = :s"),
+                         {"p": f"+91 90000 000{i}", "t": ids["tenant"], "s": sub})
     tables.cache_clear()
     api = Api(TestClient(app), str(ids["tenant"]))
     u = {k: str(v) for k, v in ids.items()}

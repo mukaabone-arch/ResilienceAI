@@ -824,3 +824,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cov-pol { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
 .table-scroll { overflow-x: auto; }
 @media (max-width: 1100px) { .grid-cov { grid-template-columns: 1fr; } .cov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Read-only standby site, offline pack */
+.site-banner { margin-bottom: 16px; padding: 10px 14px; border-radius: var(--r-control); background: var(--idle-tint);
+  border: 1px solid var(--line); font-size: var(--t-sm); color: var(--ink-2); }
+.site-banner strong { color: var(--ink); }
+.op-phone { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.op-phone .input { max-width: 220px; }

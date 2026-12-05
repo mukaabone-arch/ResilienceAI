@@ -513,6 +513,13 @@ def transition(ctx: Ctx, event_id: UUID, action: str, *, reason: str | None = No
                               subject=f"[{new['event_code']}] {new['title']}: {new['lifecycle_status']}",
                               body=f"{tr.description or action}." + (f" Reason: {reason}" if reason else ""),
                               dedupe=f"{event_id}:{action}:v{new['version']}")
+    if action == "mark_ready":
+        notifications.enqueue(ctx, "offline_pack_reminder", event=new, recipients=participant_ids(ctx, new),
+                              subject=f"[{new['event_code']}] Download the offline pack before go-live",
+                              body=f"{new['title']} is ready for its go decision. Download its offline pack (Overview tab) "
+                                   "and keep it where you can reach it if ResilienceAI, email or chat are unavailable "
+                                   "during the test: it has the sequence, contacts and phone numbers.",
+                              dedupe=f"{event_id}:offline-pack:v{new['version']}")
     if action != "close":
         new.pop("closure_snapshot", None)
     return new

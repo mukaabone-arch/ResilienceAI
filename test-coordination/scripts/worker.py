@@ -55,6 +55,12 @@ def main() -> None:
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--every", type=int, default=60, help="seconds between passes")
     a = ap.parse_args()
+    from app import site
+    if site.read_only():
+        # A standby site changes nothing: reminders, notifications and runbook syncing run on the primary site only.
+        # Promote the site (READ_ONLY=off) and start the worker again to take over.
+        print("READ_ONLY=on: this is a read-only site, so the worker doesn't run here.", flush=True)
+        return
     while True:
         r = one_pass()
         print(f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}Z", r, flush=True)
