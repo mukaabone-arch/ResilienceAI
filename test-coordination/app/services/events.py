@@ -214,11 +214,16 @@ def _instantiate_template(ctx: Ctx, ev: dict, tpl: dict) -> None:
         ctx.conn.execute(insert(dp).values(tenant_id=ctx.me.tenant_id, event_id=ev["id"],
                                            predecessor_activity_id=by_code[pred], successor_activity_id=by_code[succ],
                                            is_mandatory=bool(rest[0]) if rest else True))
+    tm = t("teams")
+    teams = {x.name.strip().lower(): x for x in ctx.conn.execute(select(tm.c.id, tm.c.name, tm.c.lead_user_id))}
     for spec in d.get("readiness_items", []):
+        team = teams.get((spec.get("owning_team") or "").strip().lower())
         ctx.conn.execute(insert(r).values(
             tenant_id=ctx.me.tenant_id, event_id=ev["id"], title=spec["title"], description=spec.get("description"),
             is_mandatory=spec.get("is_mandatory", True), evidence_required=spec.get("evidence_required", False),
-            activity_id=by_code.get(spec.get("activity_code", ""))))
+            activity_id=by_code.get(spec.get("activity_code", "")), owning_team_id=team.id if team else None,
+            owner_user_id=team.lead_user_id if team else None, category=spec.get("category"),
+            reference=spec.get("reference"), source="Template"))
     for i, spec in enumerate(d.get("milestones", []), start=1):
         ctx.conn.execute(insert(m).values(tenant_id=ctx.me.tenant_id, event_id=ev["id"], title=spec["title"],
                                           sequence_number=i,

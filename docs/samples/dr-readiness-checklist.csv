@@ -1,0 +1,10 @@
+Ref,Category,Condition,Description,Owning team,Owner email,Mandatory,Evidence required
+DR-CHK-01,Governance,Change request approved for the DR window,CAB approval reference attached,,,Yes,Yes
+DR-CHK-02,Infrastructure,DR site compute and storage capacity reserved,Capacity confirmed for the full test window,Infrastructure and Network,,Yes,Yes
+DR-CHK-03,Network,Firewall and load-balancer rules replicated to DR,Rule export compared with production,Infrastructure and Network,,Yes,Yes
+DR-CHK-04,Database,Standby database lag within the RPO,Lag report from the last 24 hours,Database Engineering,,Yes,Yes
+DR-CHK-05,Database,Database recovery runbook reviewed this quarter,,Database Engineering,,Yes,No
+DR-CHK-06,Application,Application recovery sequence confirmed with the vendor,,Core Banking Application Support,,Yes,No
+DR-CHK-07,Business,Business validation scripts and testers confirmed,Named testers for each business function,Business Validation,,Yes,No
+DR-CHK-08,Communications,Customer and branch communication drafted,,Business Validation,,No,No
+DR-CHK-09,Vendor,Vendor support engineers on call for the window,,Vendor Management,,Yes,No

@@ -156,6 +156,9 @@ class ReadinessItemIn(Model):
     title: str = Field(max_length=250)
     description: Optional[str] = None
     owner_user_id: Optional[UUID] = None
+    owning_team_id: Optional[UUID] = None
+    category: Optional[str] = Field(default=None, max_length=100)
+    reference: Optional[str] = Field(default=None, max_length=60)
     activity_id: Optional[UUID] = None
     is_mandatory: bool = True
     evidence_required: bool = False
@@ -373,3 +376,20 @@ class ScopedModeIn(Model):
     mode: Optional[str] = Field(default=None, pattern="^(Manual|Assisted)$")
     reason: str = Field(min_length=1, max_length=2000)
     apply_to_live: bool = False
+
+
+class ReadinessOwnerIn(Model):
+    owner_user_id: Optional[UUID] = None
+    owning_team_id: Optional[UUID] = None
+    set_team: bool = False            # true: owning_team_id (possibly null) replaces the team
+    reason: Optional[str] = Field(default=None, max_length=1000)
+
+
+class CoveragePolicyItem(Model):
+    criticality: Literal["Critical", "High", "Medium", "Low"]
+    frequency_months: Optional[int] = Field(default=None, ge=1, le=60)
+    due_soon_days: Optional[int] = Field(default=None, ge=7, le=180)
+
+
+class CoveragePolicyIn(Model):
+    items: list[CoveragePolicyItem]

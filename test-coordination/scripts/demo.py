@@ -21,6 +21,7 @@ import shutil
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app.db import tables, worker_engine
 from app.main import app
@@ -35,7 +36,7 @@ class SimClock:
     blocked, what overran). Demo data only: it swaps the clock the services and the audit trail read."""
     MODULES = ("app.services.common", "app.services.work", "app.services.events", "app.services.evidence",
                "app.services.people", "app.services.views", "app.services.decisions", "app.services.lessons",
-               "app.services.reports", "app.services.automation", "app.services.agents", "app.services.execution", "app.ai.prechecks", "app.ai.facts",
+               "app.services.reports", "app.services.automation", "app.services.agents", "app.services.execution", "app.services.coverage", "app.services.checklists", "app.ai.prechecks", "app.ai.facts",
                "app.ai.service")
     # Every module that imports common.now must be listed: one imported while the clock runs would keep the fake.
 
@@ -90,6 +91,15 @@ def main() -> None:
         reset(conn)
         conn.exec_driver_sql("GRANT ALL ON SCHEMA public TO app_user")
         ids = seed_tenant(conn, "BANK", "Demo Bank")
+        # More business services, so the coverage page has a portfolio to show (two have never been tested).
+        for key, code, name, crit in (("svc_pay", "PAY", "Payments Gateway", "High"), ("svc_ib", "IB", "Internet Banking", "High"),
+                                      ("svc_card", "CARD", "Card Switch", "Critical"), ("svc_tsy", "TSY", "Treasury", "Medium"),
+                                      ("svc_br", "BRN", "Branch Network", "Low"), ("svc_nb", "NB", "Net Banking", "High"),
+                                      ("svc_atm", "ATM", "ATM Network", "High"), ("svc_tf", "TF", "Trade Finance", "High"),
+                                      ("svc_swift", "SWIFT", "SWIFT Messaging", "Critical")):
+            ids[key] = conn.execute(text("INSERT INTO business_services (tenant_id, code, name, criticality) "
+                                         "VALUES (:t, :c, :n, :k) RETURNING id"),
+                                    {"t": ids["tenant"], "c": code, "n": name, "k": crit}).scalar_one()
     tables.cache_clear()
     api = Api(TestClient(app), str(ids["tenant"]))
     u = {k: str(v) for k, v in ids.items()}
@@ -102,13 +112,13 @@ def main() -> None:
         "default_duration": 360, "definition": CORE_BANKING_TEMPLATE})
 
     def new_event(title, category, criticality, start, hours=6, template=True, manager="meera.tm", owner="vikram.owner",
-                  rto=None, rpo=None):
+                  rto=None, rpo=None, service=None):
         return api("arjun.pm", "POST", "/test-events", {
             "programme_id": prog["id"], "template_id": tpl["id"] if template else None, "title": title,
             "category": category, "criticality": criticality, "timezone": "Asia/Kolkata",
             "planned_start_at": start.isoformat(), "planned_end_at": (start + timedelta(hours=hours)).isoformat(),
             "owner_user_id": u[owner], "test_manager_user_id": u[manager],
-            "business_service_ids": [u["svc_cbs"]] if template else [],
+            "business_service_ids": [u[service]] if service else [u["svc_cbs"]] if template else [],
             "rto_target_minutes": rto, "rpo_target_minutes": rpo})
 
     def mobilise(ev, people):
@@ -269,7 +279,7 @@ def main() -> None:
         "activity_id": acts["DB-01"]["id"], "owner_user_id": u["ext.vendor"]})
 
     # 2. Payments — Ready, awaiting go ------------------------------------------
-    pay = new_event("Payments Gateway Failover", "Infrastructure", "High", NOW + timedelta(days=2, hours=17), hours=4, template=False,
+    pay = new_event("Payments Gateway Failover", "Infrastructure", "High", NOW + timedelta(days=2, hours=17), hours=4, template=False, service="svc_pay",
                     rto=60, rpo=5)
     st2 = mobilise(pay, {"anita.infra": "Infrastructure lead", "kiran.net": "Network lead", "farah.biz": "Business validation"})
     for sub in st2:
@@ -291,7 +301,7 @@ def main() -> None:
         {"approval_type": "Go/No-go", "approver_user_ids": [u["vikram.owner"], u["arjun.pm"]]})
 
     # 3. Internet Banking — Live -------------------------------------------------
-    ib = new_event("Internet Banking App Recovery", "Application", "High", NOW - timedelta(hours=2), hours=6, template=False,
+    ib = new_event("Internet Banking App Recovery", "Application", "High", NOW - timedelta(hours=2), hours=6, template=False, service="svc_ib",
                    manager="vikram.owner", owner="meera.tm")
     st3 = mobilise(ib, {"deepa.app": "Application lead", "anita.infra": "Infrastructure lead", "farah.biz": "Business validation",
                         "rahul.dba": "Database recovery"})
@@ -320,15 +330,15 @@ def main() -> None:
     api("rahul.dba", "POST", f"/test-events/{ib['id']}/logs", {"log_type": "Status", "message": "Session store restore at 70%"})
 
     # 4–6. Planned, Draft, Cancelled --------------------------------------------
-    card = new_event("Card Switch DR Rehearsal", "Infrastructure", "Critical", NOW + timedelta(days=24), template=False)
+    card = new_event("Card Switch DR Rehearsal", "Infrastructure", "Critical", NOW + timedelta(days=24), template=False, service="svc_card")
     api("meera.tm", "POST", f"/test-events/{card['id']}/transitions", {"action": "submit"})
-    new_event("Treasury DB Restore Test", "Database", "Medium", NOW + timedelta(days=45), hours=3, template=False)
-    br = new_event("Branch Network Cutover", "Infrastructure", "Low", NOW + timedelta(days=12), hours=2, template=False)
+    new_event("Treasury DB Restore Test", "Database", "Medium", NOW + timedelta(days=45), hours=3, template=False, service="svc_tsy")
+    br = new_event("Branch Network Cutover", "Infrastructure", "Low", NOW + timedelta(days=12), hours=2, template=False, service="svc_br")
     api("arjun.pm", "POST", f"/test-events/{br['id']}/transitions",
         {"action": "cancel", "reason": "Superseded by the SD-WAN migration programme"})
 
     # 6b. A finished drill, closed with sign-offs, so reports have something final -------
-    nb = new_event("Net Banking DR Drill", "Application", "High", NOW - timedelta(days=21, hours=-14), hours=4, template=False)
+    nb = new_event("Net Banking DR Drill", "Application", "High", NOW - timedelta(days=21, hours=-14), hours=4, template=False, service="svc_nb")
     nid = nb["id"]
     stn = mobilise(nb, {"deepa.app": "Application lead", "rahul.dba": "Database recovery", "farah.biz": "Business validation"})
     for sub in stn:
@@ -367,10 +377,15 @@ def main() -> None:
     api("meera.tm", "POST", f"/test-events/{nid}/close")
 
     # 7. A clash and a blackout, so the calendar has conflicts to show ------------
-    new_event("ATM Network Failover", "Infrastructure", "High", NOW + timedelta(days=24, hours=3), hours=4, template=False)
+    new_event("ATM Network Failover", "Infrastructure", "High", NOW + timedelta(days=24, hours=3), hours=4, template=False, service="svc_atm")
     api("arjun.pm", "POST", "/blackout-periods", {
         "name": "Year-end change freeze", "starts_at": (NOW + timedelta(days=33)).isoformat(),
         "ends_at": (NOW + timedelta(days=40)).isoformat()})
+
+    # 8. A testing-frequency policy (demo values: the bank sets its own) ----------
+    api("arjun.pm", "PUT", "/coverage/policies", {"items": [
+        {"criticality": "Critical", "frequency_months": 6}, {"criticality": "High", "frequency_months": 12},
+        {"criticality": "Medium", "frequency_months": 24}, {"criticality": "Low", "frequency_months": 36}]})
 
     print("Demo data loaded for tenant BANK", ids["tenant"])
 

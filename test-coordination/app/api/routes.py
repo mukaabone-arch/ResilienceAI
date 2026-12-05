@@ -352,6 +352,46 @@ def patch_readiness(item_id: UUID, data: sc.ReadinessPatch, ctx: Ctx = D):
     return work.update_readiness_item(ctx, item_id, body(data))
 
 
+@router.put("/test-readiness-items/{item_id}/owner", tags=["readiness"],
+            summary="Hand a readiness condition to someone else or another team (test manager or team lead)")
+def readiness_owner(item_id: UUID, data: sc.ReadinessOwnerIn, ctx: Ctx = D):
+    from ..services import checklists
+    return checklists.change_owner(ctx, item_id, data.owner_user_id, data.owning_team_id, data.reason, data.set_team)
+
+
+@router.post("/test-events/{event_id}/readiness-import/preview", tags=["readiness"],
+             summary="Show what an Excel or CSV checklist would add (nothing is written)")
+async def readiness_import_preview(event_id: UUID, file: UploadFile = File(...), ctx: Ctx = D):
+    from ..services import checklists
+    return checklists.preview(ctx, event_id, file.filename or "", await file.read(checklists.MAX_BYTES + 1))
+
+
+@router.post("/test-events/{event_id}/readiness-import", status_code=201, tags=["readiness"],
+             summary="Import an Excel or CSV checklist as readiness conditions (rows already present are skipped)")
+async def readiness_import(event_id: UUID, file: UploadFile = File(...), ctx: Ctx = D):
+    from ..services import checklists
+    return checklists.import_checklist(ctx, event_id, file.filename or "", await file.read(checklists.MAX_BYTES + 1))
+
+
+@router.get("/readiness-import/template.csv", tags=["readiness"], summary="A checklist file with every recognised column")
+def readiness_import_template(ctx: Ctx = D):
+    from ..services import checklists
+    return Response(content=checklists.template_csv(), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="readiness-checklist-template.csv"'})
+
+
+@router.get("/coverage", tags=["coverage"], summary="Testing coverage of every business service against the frequency policy")
+def coverage(ctx: Ctx = D):
+    from ..services import coverage as cov
+    return cov.dashboard(ctx)
+
+
+@router.put("/coverage/policies", tags=["coverage"], summary="Set how often each criticality must pass a test")
+def coverage_policies(data: sc.CoveragePolicyIn, ctx: Ctx = D):
+    from ..services import coverage as cov
+    return cov.set_policies(ctx, [i.model_dump() for i in data.items])
+
+
 @router.post("/test-events/{event_id}/readiness", tags=["readiness"], summary="Batch readiness update")
 def batch_readiness(event_id: UUID, data: sc.ReadinessUpdateIn, ctx: Ctx = D):
     out = []

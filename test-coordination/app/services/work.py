@@ -295,10 +295,15 @@ def create_readiness_item(ctx: Ctx, event_id: UUID, data: dict) -> dict:
     if S(ev["lifecycle_status"]) not in (S.DRAFT, S.PLANNED, S.MOBILISING, S.READINESS):
         raise Conflict("Readiness items can only be added before the event is Ready")
     r = t("test_readiness_items")
+    if data.get("owning_team_id") and not data.get("owner_user_id"):
+        tm = t("teams")
+        data = {**data, "owner_user_id": ctx.conn.execute(select(tm.c.lead_user_id).where(tm.c.id == data["owning_team_id"])).scalar()}
     out = dict(ctx.conn.execute(insert(r).values(
         tenant_id=ctx.me.tenant_id, event_id=event_id,
-        **{k: data.get(k) for k in ("title", "description", "owner_user_id", "activity_id")},
-        is_mandatory=data.get("is_mandatory", True), evidence_required=data.get("evidence_required", False)
+        **{k: data.get(k) for k in ("title", "description", "owner_user_id", "activity_id", "owning_team_id",
+                                     "category", "reference")},
+        is_mandatory=data.get("is_mandatory", True), evidence_required=data.get("evidence_required", False),
+        source=data.get("source", "Manual"),
     ).returning(r)).mappings().one())
     audit.record(ctx, "readiness.item_added", "ReadinessItem", out["id"], event_id=event_id, new=out)
     return out
@@ -361,6 +366,8 @@ def readiness_summary(ctx: Ctx, event_id: UUID) -> dict:
     learned = lessons_for_items(ctx, [x["id"] for x in items])
     for x in items:
         x["from_lesson"] = learned.get(x["id"])
+    from .checklists import decorate
+    decorate(ctx, ev, items)
     return {"gate": gate.__dict__, "items": items, "dependency_summary": deps["summary"],
             "blocked_activities": [n for n in deps["nodes"] if n["dependency_state"] == "blocked"],
             "overdue_activities": [n for n in deps["nodes"] if n["is_overdue"]],
