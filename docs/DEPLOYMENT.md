@@ -370,7 +370,9 @@ The compose file is a complete single-host deployment for demos and internal tes
    reject non-default `temperature`, so none is sent.
 8. **Execution mode.** Agree with the CISO which mode to start in (Assisted is the usual start) and whether any
    business service starts lower; the first administrator or CISO to sign in records it on the setup screen.
-9. **Monitoring.** Done in the app: `/health/deep` and the System health panel (see "Monitoring"). Still to set up
+9. **Coverage and checklists.** Agree the testing frequency per criticality with risk, load the bank's business
+   service catalogue and teams, and try the bank's own readiness checklist in the importer.
+10. **Monitoring.** Done in the app: `/health/deep` and the System health panel (see "Monitoring"). Still to set up
    with the bank: container logs to the SIEM, and alerts wired to `/health/deep`.
 
 ## Runbook automation (Ansible Automation Platform)
@@ -493,6 +495,38 @@ Every such run records the policy version and rule ("started under autonomy poli
 so it traces back to the CISO's approval, and the activity's owner, the test manager and the agent's accountable person
 are told. Policy drafts, proposals, decisions and revocations are in the audit trail and logged at WARNING for the SIEM.
 Add the two roles to the Entra app registration (see "App roles" above) and assign them to the right people.
+
+## Testing coverage
+
+The **Coverage** page answers whether every business service is tested as often as the bank's policy requires.
+
+1. An administrator or programme manager sets the **testing frequency** per criticality (for example Critical every 6
+   months, High every 12). Nothing is assumed until they do; a criticality left empty has no rule. A warning window
+   (default 60 days) flags services coming due.
+2. For each business service, from the tests whose scope includes it: the last closed test and its outcome, whether
+   its RTO and RPO measurements met their targets, the last **passing** test (Successful or Partial; a failed or
+   aborted test doesn't count), the due date (last pass + frequency), the next planned test and open remediation
+   actions.
+3. Each service gets one status, worst first: Overdue, Never tested, Due soon, Planned (a test is planned on or before
+   the due date), Covered, or No policy.
+
+Business services come from the bank's service catalogue (table `business_services`); a test counts for every service
+in its scope. Policy changes are in the audit trail. Data: migration 016 (`coverage_policies`).
+
+## Readiness checklists and owning teams
+
+**Import.** On a test's Readiness and go tab, the test manager imports the bank's own checklist from Excel (.xlsx,
+first sheet) or CSV, up to 2 MB and 500 rows. Columns are recognised by name in any order: Condition (or Item, Check,
+Title), Description, Owning team, Owner (email or full name), Mandatory, Evidence required, Ref and Category. A title
+row above the header is fine. A preview shows every row and what will happen to it before anything is added; rows
+already in the test are skipped, so a revised file can be imported again. Unknown teams or people are reported and
+left unassigned. `GET /api/v1/readiness-import/template.csv` gives a blank template, and
+`docs/samples/dr-readiness-checklist.csv` is a worked example for the demo. Imports are audited with the file's SHA-256.
+
+**Owning teams.** A readiness condition can belong to one of the bank's teams (table `teams`); without a named owner,
+the team lead owns it. Templates can name a team per condition (`"owning_team": "Database Engineering"`). The test
+manager, or the lead of the owning team, uses **Change owner** to hand a condition to a team member or to another team
+(whose lead then owns it); the new owner is notified and the handover is recorded on the timeline and in the audit trail.
 
 ## Execution mode (Manual, Assisted, Automated)
 

@@ -26,6 +26,7 @@ from ..security import Ctx
 CATALOGUE: dict[str, tuple[str, tuple[str, ...], str]] = {
     "stakeholder_assigned":   ("Invitation", ("Teams", "Email"), "Action"),
     "ack_reminder":           ("Reminder", ("Teams", "Email"), "Action"),
+    "assignment":             ("Notification", ("Teams", "Email"), "Action"),
     "ack_sla_exceeded":       ("Escalation", ("Teams", "Email"), "Escalation"),
     "activity_overdue":       ("Escalation", ("Teams", "Email"), "Escalation"),
     "dependency_blocked":     ("Notification", ("Teams", "Portal"), "High"),

@@ -358,7 +358,7 @@ def apply(ctx: Ctx, event_id: UUID, key: str, *, title: str | None, owner_user_i
     item = create_readiness_item(ctx, event_id, {
         "title": title, "description": desc, "owner_user_id": owner_user_id,
         "activity_id": UUID(lesson["applies_to"]["id"]) if lesson["applies_to"] else None,
-        "is_mandatory": mandatory, "evidence_required": evidence_required})
+        "is_mandatory": mandatory, "evidence_required": evidence_required, "source": "Lesson"})
     dec = t("test_lesson_decisions")
     rec = dict(ctx.conn.execute(insert(dec).values(
         tenant_id=ctx.me.tenant_id, event_id=event_id, lesson_key=key, decision="Applied", readiness_item_id=item["id"],

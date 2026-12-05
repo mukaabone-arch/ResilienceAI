@@ -10,6 +10,7 @@ import { useEvidenceUpload } from "@/components/EvidenceUpload";
 import { LessonsPanel } from "@/components/Lessons";
 import { RUN_ACTIVE, RunbookButtons, RunbookLine, RunRequest } from "@/components/Runbook";
 import { TestModePanel } from "@/components/ExecutionMode";
+import { ChecklistImport } from "@/components/ChecklistImport";
 import { PrecheckDetails, PrecheckLine, openWarnings, type Finding } from "@/components/Precheck";
 import { ReadinessGate } from "@/components/ReadinessGate";
 import { ErrorNotice, Loading, Panel, Pill, useAction, useDialog } from "@/components/ui";
@@ -214,7 +215,8 @@ export function ReadinessTab(ctx: Ctx) {
   const { data: rd, error, reload } = useApi<any>(`/test-events/${ev.id}/readiness`);
   const { data: users } = useApi<any[]>(ev.can_manage ? "/users" : null);
   const [deciding, setDeciding] = useState<null | boolean>(null);   // which decision dialog is open (go / no-go)
-  const { data: teams } = useApi<any[]>(ev.can_manage ? "/teams" : null);
+  const [importing, setImporting] = useState(false);
+  const { data: teams } = useApi<any[]>(!me.is_external ? "/teams" : null);
   const refresh = () => { reload(); reloadEvent(); };
   const { run, busy, feedback } = useAction(refresh);
   const { ask, node } = useDialog();
@@ -259,11 +261,34 @@ export function ReadinessTab(ctx: Ctx) {
       { name: "title", label: "Condition", required: true, hint: "Something that must be true before the test starts" },
       { name: "is_mandatory", label: "Blocks the go decision", kind: "select", options: [{ value: "yes", label: "Yes, mandatory" }, { value: "no", label: "No, optional" }] },
       { name: "evidence_required", label: "Evidence required", kind: "select", options: [{ value: "no", label: "No" }, { value: "yes", label: "Yes" }] },
-      { name: "owner_user_id", label: "Owner", kind: "select", options: [{ value: "", label: "Test manager" }, ...(users ?? []).filter((u) => !u.is_external).map((u) => ({ value: u.id, label: u.display_name }))] },
+      { name: "owning_team_id", label: "Owning team", kind: "select", hint: "Without a named owner, the team lead owns it",
+        options: [{ value: "", label: "No team" }, ...(teams ?? []).map((t) => ({ value: t.id, label: t.name }))] },
+      { name: "owner_user_id", label: "Owner", kind: "select", options: [{ value: "", label: "Team lead, or the test manager" }, ...(users ?? []).filter((u) => !u.is_external).map((u) => ({ value: u.id, label: u.display_name }))] },
     ] });
     if (v) run(() => api("POST", `/test-events/${ev.id}/readiness-items`, {
       title: v.title, is_mandatory: v.is_mandatory === "yes", evidence_required: v.evidence_required === "yes", owner_user_id: v.owner_user_id || undefined,
+      owning_team_id: v.owning_team_id || undefined,
     }), "Condition added");
+  }
+  async function changeOwner(item: any) {
+    const team = (teams ?? []).find((t) => t.id === item.owning_team_id);
+    const people = team ? [...new Map([...(team.members ?? []).map((m: any) => [m.user_id, m.display_name])]).entries()]
+      : (users ?? []).filter((u) => !u.is_external).map((u) => [u.id, u.display_name]);
+    const v = await ask({ title: `Change who owns "${item.title}"`, confirm: "Hand it over",
+      description: "The new owner is told. Moving it to another team without naming someone gives it to that team's lead.",
+      fields: [
+        { name: "team", label: "Owning team", kind: "select", initial: item.owning_team_id ?? "",
+          options: [{ value: "", label: "No team" }, ...(teams ?? []).map((t) => ({ value: t.id, label: t.name }))] },
+        { name: "owner", label: team ? `Owner (members of ${team.name}, if the team stays)` : "Owner", kind: "select", initial: item.owner_user_id ?? "",
+          options: [{ value: "", label: "Team lead, or the test manager" }, ...people.map(([id, name]: any) => ({ value: id, label: name }))] },
+        { name: "reason", label: "Reason (shown on the timeline)", kind: "textarea" },
+      ] });
+    if (!v) return;
+    const teamChanged = (v.team || null) !== (item.owning_team_id ?? null);
+    run(() => api("PUT", `/test-readiness-items/${item.id}/owner`, {
+      owner_user_id: teamChanged && v.owner === item.owner_user_id ? undefined : (v.owner || undefined),
+      owning_team_id: v.team || null, set_team: teamChanged, reason: v.reason || undefined,
+    }), "Owner changed");
   }
   function decided(go: boolean, v: GoDecision | null) {
     setDeciding(null);
@@ -291,10 +316,14 @@ export function ReadinessTab(ctx: Ctx) {
               {editable && mine && <button className="btn" onClick={() => setStatus(item)}>Update</button>}
               {editable && mine && item.evidence_required && s === "unmet" && <button className="btn quiet" onClick={() => evidence(item)}>Add evidence</button>}
               {preReady && canException && s === "unmet" && <button className="btn quiet" onClick={() => exception(item)}>Grant exception</button>}
+              {item.can_change_owner && <button className="btn quiet" onClick={() => changeOwner(item)}>Change owner</button>}
             </div>
           );
         }} />
-        {preReady && ev.can_manage && <div><button className="btn" onClick={addItem}>Add readiness condition</button></div>}
+        {preReady && ev.can_manage && <div className="btn-row"><button className="btn" onClick={addItem}>Add readiness condition</button>
+          <button className="btn" onClick={() => setImporting(true)}>Import checklist</button></div>}
+        {importing && <ChecklistImport eventId={ev.id} onClose={() => setImporting(false)}
+          onDone={(msg) => { setImporting(false); run(async () => undefined, msg); }} />}
         {upload.node}
         {deciding !== null && <GoDecisionDialog ev={ev} me={me} go={deciding} onDone={(v) => decided(deciding, v)} />}
       </div>

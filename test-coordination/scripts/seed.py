@@ -49,8 +49,9 @@ CORE_BANKING_TEMPLATE = {
                      ["APP-01", "TV-01"], ["TV-01", "BV-01"]],
     "readiness_items": [
         {"title": "Change request approved", "is_mandatory": True, "evidence_required": True},
-        {"title": "Database recovery ready", "is_mandatory": True, "activity_code": "DB-01"},
-        {"title": "Business validation team confirmed", "is_mandatory": True},
+        {"title": "Database recovery ready", "is_mandatory": True, "activity_code": "DB-01",
+         "owning_team": "Database Engineering"},
+        {"title": "Business validation team confirmed", "is_mandatory": True, "owning_team": "Business Validation"},
         {"title": "Customer communication drafted", "is_mandatory": False},
     ],
     "milestones": [{"title": "Failover initiated (by operations, outside platform)", "offset_minutes": 0},
