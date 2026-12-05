@@ -30,9 +30,13 @@ app.include_router(router, prefix="/api/v1")
 @app.middleware("http")
 async def log_agent_calls(request: Request, call_next):
     """Every call an agent makes, allowed or refused, goes into the agent action log."""
+    from . import site
+    if site.read_only() and request.method in site.WRITE_METHODS and request.url.path.startswith("/api/"):
+        return JSONResponse(status_code=503, headers={"Retry-After": "300"},
+                            content={"error": site.message(), "details": ["read_only_site"]})
     response = await call_next(request)
     auth = request.headers.get("authorization", "")
-    if auth.lower().startswith("bearer ag."):
+    if auth.lower().startswith("bearer ag.") and not site.read_only():
         from starlette.concurrency import run_in_threadpool
 
         from .services import agents
@@ -75,11 +79,13 @@ def dev_directory():
 def auth_config():
     from . import config
     s = config.settings
+    from . import site
+    where = site.info(with_database=False)
     if s.auth_mode != "oidc":
-        return {"mode": "dev", "break_glass": s.break_glass_on}
+        return {"mode": "dev", "break_glass": s.break_glass_on and not where["read_only"], "site": where}
     return {"mode": "oidc", "provider": "entra", "client_id": s.entra_client_id,
             "authority": f"{s.entra_authority_host.rstrip('/')}/{s.entra_tenant_id or 'organizations'}",
-            "scopes": [s.entra_api_scope], "break_glass": s.break_glass_on}
+            "scopes": [s.entra_api_scope], "break_glass": s.break_glass_on and not where["read_only"], "site": where}
 
 
 # ---- Break-glass access (no sign-in: these are how a holder gets in when Entra is down) ----

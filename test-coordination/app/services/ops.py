@@ -120,9 +120,27 @@ def deep_status() -> dict:
     except Exception as e:  # noqa: BLE001
         add("evidence_store", "fail", f"Evidence store unreachable ({type(e).__name__})")
 
+    from .. import site
+    where = site.info()
+    db = where["database"]
+    if where["read_only"]:
+        lag = db["lag_seconds"]
+        if db["replica"] and lag is not None and lag > 900:
+            add("site", "warn", f"Read-only {where['role']} site; its data is {lag // 60} minutes behind the primary", site=where)
+        else:
+            add("site", "ok", f"Read-only {where['role']} site" + (f", {lag} seconds behind the primary" if lag is not None else ""), site=where)
+    elif db["replica"]:
+        add("site", "fail", "The database is a read-only replica but READ_ONLY is off: changes will fail. Promote the "
+                            "replica, or set READ_ONLY=on", site=where)
+    else:
+        add("site", "ok", f"Writable {where['role']} site", site=where)
+
     now = _now()
     hb = next((r for r in rows if r["check_name"] == "worker_pass"), None)
-    if hb is None:
+    if where["read_only"]:
+        hb = None
+        add("worker", "ok", "The worker doesn't run on a read-only site")
+    elif hb is None:
         add("worker", "fail", "The worker has never reported. Is it running?")
     else:
         age = now - hb["checked_at"]

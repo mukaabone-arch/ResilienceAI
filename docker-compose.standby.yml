@@ -1,0 +1,22 @@
+# ResilienceAI at the recovery (standby) site: read-only, on replicas of the primary's database and evidence store.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.standby.yml build migrate web
+#   docker compose -f docker-compose.yml -f docker-compose.standby.yml up -d api web
+#
+# Only the API and the web app run here: no local database, no migrations, no worker. People can open every test,
+# its plan, contacts, readiness and evidence, and download offline packs; changes are refused with a clear message.
+# To take over when the primary site is lost, follow "Standby site and failover" in docs/DEPLOYMENT.md
+# (promote the replica, then run this site with READ_ONLY=off and SITE_ROLE=primary, and start the worker).
+services:
+  api:
+    environment:
+      READ_ONLY: "on"
+      SITE_ROLE: standby
+      SITE_NAME: ${SITE_NAME:-Standby site}
+      # The streaming replica of the primary's PostgreSQL (or the managed read replica in the recovery region).
+      DATABASE_URL: postgresql+psycopg://app_user:${APP_DB_PASSWORD}@${REPLICA_DB_HOST:?set REPLICA_DB_HOST to the database replica}:${REPLICA_DB_PORT:-5432}/resilience
+      # The replicated evidence bucket (S3 cross-region replication or MinIO site replication). Same key, other copy.
+      EVIDENCE_S3_BUCKET: ${STANDBY_EVIDENCE_S3_BUCKET:-}
+      EVIDENCE_S3_REGION: ${STANDBY_EVIDENCE_S3_REGION:-ap-south-2}
+      EVIDENCE_S3_ENDPOINT: ${STANDBY_EVIDENCE_S3_ENDPOINT:-}
+    depends_on: !reset []

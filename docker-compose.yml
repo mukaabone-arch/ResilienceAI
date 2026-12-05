@@ -47,6 +47,9 @@ x-api-env: &api-env
   AAP_CA_BUNDLE: ${AAP_CA_BUNDLE:-}
   AGENT_RATE_PER_MIN: ${AGENT_RATE_PER_MIN:-60}
   AUDIT_VERIFY_HOURS: ${AUDIT_VERIFY_HOURS:-24}
+  READ_ONLY: ${READ_ONLY:-off}
+  SITE_NAME: ${SITE_NAME:-}
+  SITE_ROLE: ${SITE_ROLE:-primary}
 
 services:
   db:

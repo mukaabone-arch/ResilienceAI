@@ -7,7 +7,7 @@ import type { AccountInfo } from "@azure/msal-browser";
 import { api, useApi } from "@/lib/api";
 import { BreakGlass, endBreakGlass, getBreakGlass, initEntra, loadAuthConfig, signInWithMicrosoft, signOut } from "@/lib/auth";
 import { BreakGlassBanner, BreakGlassPage } from "./BreakGlass";
-import { roleName } from "@/lib/format";
+import { fmtDateTime, roleName } from "@/lib/format";
 import { MeContext } from "@/lib/me";
 import { getSession, Session, setSession } from "@/lib/session";
 
@@ -192,7 +192,14 @@ function Shell({ children, sso = false, breakGlass }: { children: ReactNode; sso
         </div>
       </aside>
       <main className="main">
-        {me?.setup_needed && path !== "/setup" && me.roles?.some((r: string) => ["EnterpriseProgrammeAdministrator", "CISO"].includes(r)) && (
+        {me?.site?.read_only && (
+          <div className="site-banner" role="status"><strong>Read-only{me.site.name ? `: ${me.site.name}` : ""}.</strong>{" "}
+            You can view tests, plans, contacts and evidence, and download offline packs. Changes are made on the primary site.
+            {me.site.database?.data_as_of && <> Data as of {fmtDateTime(me.site.database.data_as_of)}
+              {me.site.database.lag_seconds != null && me.site.database.lag_seconds > 60 ? ` (${Math.round(me.site.database.lag_seconds / 60)} minutes behind)` : ""}.</>}
+          </div>
+        )}
+        {me?.setup_needed && !me?.site?.read_only && path !== "/setup" && me.roles?.some((r: string) => ["EnterpriseProgrammeAdministrator", "CISO"].includes(r)) && (
           <div className="setup-banner" role="status"><span><strong>Finish setting up:</strong> choose how your tests are executed (manually, with approved runbooks, or automated).</span>
             <Link href="/setup" className="btn primary">Choose now</Link></div>
         )}

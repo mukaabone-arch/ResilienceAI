@@ -71,6 +71,8 @@ Migrations run as the table owner (`WORKER_DATABASE_URL`). The API connects as `
 | `ACK_SLA_HOURS`, `NOTIFICATION_MAX_ATTEMPTS` | worker | `48`, `5` | |
 | `AAP_TOKEN` (name set per integration), `AAP_CA_BUNDLE` | api, worker | none | Ansible Automation Platform token from the vault; the bank's CA bundle if AAP uses an internal CA |
 | `AGENT_RATE_PER_MIN` | api | `60` | Most calls one AI agent may make per minute |
+| `READ_ONLY` | api, worker | `off` | `on` at the standby site: nothing changes, the worker doesn't run (see "Standby site and failover") |
+| `SITE_NAME`, `SITE_ROLE` | api | none, `primary` | Shown to everyone, e.g. `Standby (Chennai)`; `standby` must run with `READ_ONLY=on` |
 | `MONITORING_TOKEN` | api | none | Turns on `GET /health/deep` for monitoring tools (header `X-Monitoring-Token`); from the vault |
 | `AUDIT_VERIFY_HOURS` | worker | `24` | How often the worker re-verifies each organisation's audit trail |
 | `API_URL` | web build | `http://api:8000` | Build argument: Next.js fixes rewrites at build time |
@@ -372,7 +374,10 @@ The compose file is a complete single-host deployment for demos and internal tes
    business service starts lower; the first administrator or CISO to sign in records it on the setup screen.
 9. **Coverage and checklists.** Agree the testing frequency per criticality with risk, load the bank's business
    service catalogue and teams, and try the bank's own readiness checklist in the importer.
-10. **Monitoring.** Done in the app: `/health/deep` and the System health panel (see "Monitoring"). Still to set up
+10. **Standby site.** Database and evidence replication to the recovery site, the standby stack running read-only,
+    its address registered in Entra and monitored, and a failover rehearsed once. Ask everyone to add their phone
+    number, and make downloading the offline pack part of each test's go-live checklist.
+11. **Monitoring.** Done in the app: `/health/deep` and the System health panel (see "Monitoring"). Still to set up
    with the bank: container logs to the SIEM, and alerts wired to `/health/deep`.
 
 ## Runbook automation (Ansible Automation Platform)
@@ -563,6 +568,59 @@ the time, and the closure report shows both, with the test's mode at go-live.
 
 Every change is in the audit trail and logged at WARNING for the SIEM. Data: migration 015
 (`execution_mode_changes`, columns on `business_services`, `test_events` and `test_activities`).
+
+## Standby site and failover
+
+ResilienceAI has to keep working during the outage it is coordinating, so it runs at two sites.
+
+| | Primary site | Standby (recovery) site |
+| --- | --- | --- |
+| Database | PostgreSQL 16, writable | Streaming replica (or the managed read replica in the recovery region) |
+| Evidence | S3 bucket with Object Lock | Replicated bucket: S3 cross-region replication or MinIO site replication, Object Lock on both |
+| Runs | migrate, API, worker, web | API and web only, `READ_ONLY=on`, `SITE_ROLE=standby` (`docker-compose.standby.yml`) |
+| People can | everything their role allows | open every test, plan, contact, readiness item and evidence file; download offline packs |
+
+**Read-only means read-only.** Every database transaction is read-only, the API refuses any change with a 503 and a
+message naming the site, the worker exits at start, and break-glass sign-in is off (it needs a second holder's
+approval, which is a change). Audit entries for reads, such as an evidence or offline-pack download, go to the
+application log at WARNING (for the SIEM) because a replica can't extend the hash chain. Every page shows a banner
+with the site name and how recent its data is; `GET /health/deep` reports the replica's lag and warns past 15 minutes,
+and fails if the database is a replica while `READ_ONLY` is off.
+
+**Set it up** (infrastructure team, before the pilot):
+1. Configure PostgreSQL streaming replication to the recovery site (or create the managed cross-region read replica).
+   Use the same `app_user` and `postgres` passwords; replication carries the data, row-level security and roles.
+2. Replicate the evidence bucket to the recovery region with Object Lock enabled on the destination, and give the
+   standby the same KMS key (multi-region key) or its replica key.
+3. At the recovery site: `.env` with `REPLICA_DB_HOST`, `STANDBY_EVIDENCE_S3_BUCKET` (and region or endpoint),
+   `SITE_NAME`, and the same Entra and secrets as the primary. Start it with
+   `docker compose -f docker-compose.yml -f docker-compose.standby.yml up -d api web`.
+4. Give it its own address (e.g. `resilience-dr.bank.example`) and register that redirect URI in the Entra app
+   registration, so people can sign in at either site. Point monitoring at both sites' `/health/deep`.
+
+**When the primary site is lost (failover):**
+1. Declare it per the bank's DR procedure. People keep working from offline packs and the standby site meanwhile.
+2. Promote the replica (`pg_ctl promote`, `SELECT pg_promote()`, or the managed service's promote action). Make the
+   evidence replica writable as the bank's storage runbook says.
+3. Restart the standby stack as primary: `READ_ONLY=off`, `SITE_ROLE=primary`, `DATABASE_URL` to the promoted
+   database, `WORKER_DATABASE_URL` likewise, then start `migrate`, `api`, `worker` and `web` with the main compose file.
+4. Move the main DNS name (or tell people the recovery address). Check `/health/deep` is all OK.
+5. Notifications, reminders and runbook syncing resume with the worker. Anything changed after the replica's last
+   replayed transaction is lost (the lag shown on the banner before failover) and has to be re-entered.
+
+**Failback** is the same in reverse once the original site is rebuilt as a replica of the new primary.
+
+## Offline packs
+
+Each test has an offline pack (Overview tab, "Download PDF"): the window, managers, recovery targets and execution
+mode; every stakeholder with role, team, email and **phone**; the activities in the order they can run, with owner,
+planned time, dependencies and runbook; readiness; milestones; and the names of the break-glass holders (never their
+credentials). When a test is marked ready, its participants are reminded to download it before go-live.
+
+People add their own phone number from the offline-pack panel (`PUT /api/v1/me/contact`); administrators can set it
+when provisioning (`scripts.entra add-user ... --phone "+91 98200 12345"`). Each pack carries a fingerprint of its
+content: the test shows who downloaded the latest pack and whether the plan has changed since. Downloads are audited.
+External vendors can't download packs, because they list everyone's contact details.
 
 ## Monitoring
 

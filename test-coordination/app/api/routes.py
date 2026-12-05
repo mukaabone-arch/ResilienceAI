@@ -28,7 +28,12 @@ def me(ctx: Ctx = D):
     return {"user_id": ctx.me.user_id, "tenant_id": ctx.me.tenant_id, "display_name": ctx.me.display_name,
             "roles": sorted(ctx.me.roles), "is_external": ctx.me.is_external, "is_agent": ctx.me.is_agent,
             "agent_scopes": sorted(ctx.me.agent_scopes) if ctx.me.is_agent else None,
-            "setup_needed": _setup_needed(ctx)}
+            "setup_needed": _setup_needed(ctx), "site": _site()}
+
+
+def _site() -> dict:
+    from .. import site
+    return site.info()
 
 
 def _setup_needed(ctx: Ctx) -> bool:
@@ -216,6 +221,27 @@ def _file(data: bytes, name: str, media: str) -> Response:
     return Response(content=data, media_type=media, headers={
         "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}", "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/test-events/{event_id}/offline-pack.pdf", tags=["reports"],
+            summary="Offline pack: sequence, contacts, readiness and milestones, for when the system is unreachable")
+def offline_pack(event_id: UUID, ctx: Ctx = D):
+    from ..services import offline
+    data, name = offline.pdf(ctx, event_id)
+    return _file(data, name, "application/pdf")
+
+
+@router.get("/test-events/{event_id}/offline-pack/status", tags=["reports"],
+            summary="When the offline pack was last downloaded, and whether the plan has changed since")
+def offline_pack_status(event_id: UUID, ctx: Ctx = D):
+    from ..services import offline
+    return offline.status(ctx, event_id)
+
+
+@router.put("/me/contact", tags=["directory"], summary="Your phone number, for offline packs")
+def my_contact(data: sc.ContactIn, ctx: Ctx = D):
+    from ..services import offline
+    return offline.set_my_phone(ctx, data.phone)
 
 
 @router.get("/test-events/{event_id}/closure-report.pdf", tags=["reports"], summary="Closure report as PDF (draft until closed)")

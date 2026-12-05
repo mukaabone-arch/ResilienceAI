@@ -47,5 +47,8 @@ def t(name: str) -> Table:
 @contextmanager
 def tenant_transaction(tenant_id: UUID) -> Iterator[Connection]:
     with engine().begin() as conn:
+        from . import config
+        if config.settings.read_only_on:             # a standby site: nothing may change, as on a replica
+            conn.execute(text("SET TRANSACTION READ ONLY"))
         conn.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant_id)})
         yield conn

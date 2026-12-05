@@ -214,6 +214,9 @@ def decide(ctx: Ctx, request_id: UUID, approve: bool, note: str | None) -> dict:
 
 
 def _expire(ctx: Ctx) -> None:
+    from ..site import read_only
+    if read_only():                 # a read-only site changes nothing; the primary expires them
+        return
     rr = t("automation_run_requests")
     ctx.conn.execute(update(rr).where(and_(rr.c.status == "Pending",
                                            rr.c.requested_at < now() - timedelta(minutes=REQUEST_MINUTES))).values(status="Expired"))
