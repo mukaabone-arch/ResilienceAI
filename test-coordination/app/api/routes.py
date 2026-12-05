@@ -231,6 +231,14 @@ def offline_pack(event_id: UUID, ctx: Ctx = D):
     return _file(data, name, "application/pdf")
 
 
+@router.get("/test-events/{event_id}/offline-pack.xlsx", tags=["reports"],
+            summary="Offline pack as an Excel workbook, with columns to log progress while the system is unreachable")
+def offline_pack_xlsx(event_id: UUID, ctx: Ctx = D):
+    from ..services import offline
+    data, name = offline.xlsx(ctx, event_id)
+    return _file(data, name, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
 @router.get("/test-events/{event_id}/offline-pack/status", tags=["reports"],
             summary="When the offline pack was last downloaded, and whether the plan has changed since")
 def offline_pack_status(event_id: UUID, ctx: Ctx = D):
