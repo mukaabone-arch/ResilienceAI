@@ -612,10 +612,16 @@ and fails if the database is a replica while `READ_ONLY` is off.
 
 ## Offline packs
 
-Each test has an offline pack (Overview tab, "Download PDF"): the window, managers, recovery targets and execution
+Each test has an offline pack (Overview tab, "Download PDF" or "Download Excel"): the window, managers, recovery targets and execution
 mode; every stakeholder with role, team, email and **phone**; the activities in the order they can run, with owner,
 planned time, dependencies and runbook; readiness; milestones; and the names of the break-glass holders (never their
 credentials). When a test is marked ready, its participants are reminded to download it before go-live.
+
+The Excel workbook (`GET /api/v1/test-events/{id}/offline-pack.xlsx`) has the same content on separate sheets (Test,
+Contacts, Sequence, Readiness, Milestones), with filters, frozen headers and times in the test's time zone. The
+Sequence sheet adds blank "Done at", "Done by" and "Notes" columns so the team can log progress while the system is
+unreachable, then upload the file as evidence afterwards. Both formats share one fingerprint, so either counts as the
+current pack.
 
 People add their own phone number from the offline-pack panel (`PUT /api/v1/me/contact`); administrators can set it
 when provisioning (`scripts.entra add-user ... --phone "+91 98200 12345"`). Each pack carries a fingerprint of its

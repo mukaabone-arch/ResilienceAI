@@ -1,6 +1,6 @@
 """The offline pack: what a team needs to run a test when ResilienceAI, email or chat are unreachable.
 
-A PDF per test, downloaded before go-live (people are reminded when the test is marked ready):
+A PDF or an Excel workbook per test, downloaded before go-live (people are reminded when the test is marked ready):
 
     the test        window, stage, criticality, managers, execution mode, recovery targets, business services
     contacts        every stakeholder with role, team, email and phone, plus the test manager, owner and alternates
@@ -10,7 +10,9 @@ A PDF per test, downloaded before go-live (people are reminded when the test is 
     if sign-in fails  the break-glass holders (names only: credentials are kept in the vault, never here)
 
 Each pack carries a fingerprint of its content. The test shows when the latest pack was downloaded, by whom, and
-whether the plan has changed since (then a fresh pack is needed). Downloads are audited.
+whether the plan has changed since (then a fresh pack is needed). Downloads are audited. Both formats carry the same
+content and fingerprint, so either one counts as the current pack. The workbook adds blank "Done at" and "Notes"
+columns, so the team can log progress offline and upload it as evidence afterwards.
 """
 from __future__ import annotations
 
@@ -117,9 +119,22 @@ def status(ctx: Ctx, event_id: UUID) -> dict:
     return {"current_fingerprint": current,
             "last_download": {"at": last["occurred_at"], "by": last["display_name"],
                               "fingerprint": (last["new_values"] or {}).get("fingerprint"),
+                              "format": (last["new_values"] or {}).get("format", "pdf"),
                               "up_to_date": (last["new_values"] or {}).get("fingerprint") == current} if last else None,
             "my_phone": me_phone, "missing_phones": missing,
             "advice": "Download it before go-live and keep it where you can reach it without ResilienceAI."}
+
+
+def _prepare(ctx: Ctx, event_id: UUID) -> tuple[dict, str]:
+    ev = event(ctx, event_id)
+    _can(ctx, ev)
+    plan = _plan(ctx, ev)
+    return plan, fingerprint(plan)
+
+
+def _downloaded(ctx: Ctx, event_id: UUID, plan: dict, fp: str, fmt: str) -> None:
+    audit.record(ctx, "offline_pack.downloaded", "Event", event_id, event_id=event_id,
+                 new={"fingerprint": fp, "stage": plan["event"]["stage"], "format": fmt})
 
 
 def pdf(ctx: Ctx, event_id: UUID) -> tuple[bytes, str]:
@@ -130,10 +145,7 @@ def pdf(ctx: Ctx, event_id: UUID) -> tuple[bytes, str]:
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     from .reports import _dt, _tenant_name, _txt
-    ev = event(ctx, event_id)
-    _can(ctx, ev)
-    plan = _plan(ctx, ev)
-    fp = fingerprint(plan)
+    plan, fp = _prepare(ctx, event_id)
     e, tz = plan["event"], plan["event"]["timezone"]
     generated = now()
 
@@ -227,9 +239,137 @@ def pdf(ctx: Ctx, event_id: UUID) -> tuple[bytes, str]:
     buf = io.BytesIO()
     SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=15 * mm, rightMargin=15 * mm, topMargin=12 * mm,
                       bottomMargin=14 * mm, title=f"{e['code']} offline pack", author="ResilienceAI").build(story, onFirstPage=frame, onLaterPages=frame)
-    audit.record(ctx, "offline_pack.downloaded", "Event", event_id, event_id=event_id,
-                 new={"fingerprint": fp, "stage": e["stage"]})
+    _downloaded(ctx, event_id, plan, fp, "pdf")
     return buf.getvalue(), f"{e['code']}-offline-pack.pdf"
+
+
+def xlsx(ctx: Ctx, event_id: UUID) -> tuple[bytes, str]:
+    """The same pack as an Excel workbook: one sheet per section, filterable, with columns to log progress offline."""
+    from zoneinfo import ZoneInfo
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+
+    from .reports import _tenant_name
+    plan, fp = _prepare(ctx, event_id)
+    e, tz = plan["event"], plan["event"]["timezone"]
+    zone, generated = ZoneInfo(tz), now()
+
+    def local(v):                       # Excel has no time zones: show the test's local time, as the PDF does
+        if not v:
+            return None
+        if isinstance(v, str):
+            v = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        return v.astimezone(zone).replace(tzinfo=None)
+
+    F = "Arial"
+    base, bold, head = Font(name=F, size=10), Font(name=F, size=10, bold=True), Font(name=F, size=10, bold=True, color="FFFFFF")
+    title, warn, muted = Font(name=F, size=14, bold=True), Font(name=F, size=10, bold=True, color="B42318"), Font(name=F, size=9, color="4B5768")
+    head_fill, fill_in = PatternFill("solid", fgColor="16233B"), PatternFill("solid", fgColor="FFF4C2")
+    line = Border(bottom=Side(style="thin", color="D3D9D0"))
+    wrap = Alignment(wrap_text=True, vertical="top")
+    DT = "dd mmm yyyy hh:mm"
+
+    wb = Workbook()
+
+    def sheet(name, header, rows, widths, dates=(), to_fill=(), intro=None):
+        ws = wb.create_sheet(name)
+        r0 = 1
+        if intro:
+            ws.cell(1, 1, intro).font = muted
+            ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(header))
+            ws.cell(1, 1).alignment = wrap
+            ws.row_dimensions[1].height = 30
+            r0 = 3
+        for c, h in enumerate(header, 1):
+            x = ws.cell(r0, c, h)
+            x.font, x.fill, x.alignment = head, head_fill, wrap
+        for i, row in enumerate(rows, r0 + 1):
+            for c, v in enumerate(row, 1):
+                x = ws.cell(i, c, v)
+                x.font, x.alignment, x.border = base, wrap, line
+                if c in dates and v is not None:
+                    x.number_format = DT
+                if c in to_fill:
+                    x.fill = fill_in
+        if not rows:
+            ws.cell(r0 + 1, 1, "None").font = muted
+        for c, w in enumerate(widths, 1):
+            ws.column_dimensions[get_column_letter(c)].width = w
+        ws.freeze_panes = ws.cell(r0 + 1, 1)
+        if rows:
+            ws.auto_filter.ref = f"A{r0}:{get_column_letter(len(header))}{r0 + len(rows)}"
+        ws.page_setup.orientation, ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = "landscape", 1, 0
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.print_title_rows = f"{r0}:{r0}"
+        ws.oddFooter.left.text = f"{e['code']} offline pack made {generated.astimezone(zone):%d %b %Y %H:%M} ({tz})"
+        ws.oddFooter.right.text = "Page &P of &N"
+        return ws
+
+    # The test: facts, the warning, sign-in fallback and the fingerprint
+    ws = wb.active
+    ws.title = "Test"
+
+    def who(p):
+        return "-" if not p else ", ".join(x for x in (p["name"], p.get("phone"), p.get("email")) if x)
+
+    rto = f"{e['rto_target_minutes']} minutes" if e["rto_target_minutes"] else "not set"
+    rpo = f"{e['rpo_target_minutes']} minutes" if e["rpo_target_minutes"] else "not set"
+    rows = [(f"{_tenant_name(ctx)}: offline pack for use when ResilienceAI is unavailable", muted),
+            (f"{e['code']}  {e['title']}", title),
+            (f"Made {generated.astimezone(zone):%d %b %Y, %H:%M} ({tz}) by {ctx.me.display_name}, when the test was "
+             f"{e['stage']}. Copies go out of date: use the live system again as soon as it is reachable.", warn), None]
+    for i, r in enumerate(rows, 1):
+        if r:
+            ws.cell(i, 1, r[0]).font = r[1]
+            ws.merge_cells(start_row=i, start_column=1, end_row=i, end_column=2)
+            ws.cell(i, 1).alignment = wrap
+    ws.row_dimensions[3].height = 30
+    facts = [("Window starts", local(e["planned_start_at"])), ("Window ends", local(e["planned_end_at"])), ("Time zone", tz),
+             ("Stage when made", e["stage"]), ("Criticality", e["criticality"]), ("Category", e["category"]),
+             ("Test manager", who(plan["test_manager"])), ("Owner", who(plan["owner"])),
+             ("Recovery time objective (RTO)", rto), ("Recovery point objective (RPO)", rpo),
+             ("Execution mode", e["execution_mode"]), ("Business services", ", ".join(plan["services"]) or "-"),
+             ("If you can't sign in", ("If Microsoft sign-in is down, a break-glass holder can open ResilienceAI with a second "
+                                       "holder's approval: " + ", ".join(plan["break_glass_holders"]) + ". Their credentials are "
+                                       "in the bank's vault, never in this pack.") if plan["break_glass_holders"] else
+              "No break-glass holders are set up. If Microsoft sign-in is down, coordinate from this pack."),
+             ("Runbooks unavailable?", "Runbooks run in the bank's Ansible Automation Platform. If it is unavailable, do the "
+                                       "step by hand, log it on the Sequence sheet and keep evidence to upload later."),
+             ("Fingerprint", f"{fp[:16]} (the test page shows whether this pack is still current)")]
+    for i, (k, v) in enumerate(facts, 5):
+        a, b = ws.cell(i, 1, k), ws.cell(i, 2, v)
+        a.font, b.font, a.alignment, b.alignment, a.border, b.border = bold, base, wrap, wrap, line, line
+        if isinstance(v, datetime):
+            b.number_format = DT
+            b.alignment = Alignment(horizontal="left", vertical="top")
+    ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 30, 100
+    ws.page_setup.orientation, ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = "landscape", 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+
+    sheet("Contacts", ["Name", "Role", "Team", "Phone", "Email", "Alternate"],
+          [[s.get("name"), s["role"], s.get("team") or "-", s.get("phone") or "not given", s.get("email") or "-",
+            s.get("alternate") or "-"] for s in plan["stakeholders"]], [24, 20, 24, 18, 32, 22])
+    sheet("Sequence", ["#", "Code", "Activity", "Details", "Owner", "Owner phone", "Planned start", "Due", "After",
+                       "Runbook", "Status when made", "Done at", "Done by", "Notes"],
+          [[i, x["code"], x["title"], x["description"] or "", x["owner"] or "-", x["owner_phone"] or "",
+            local(x["planned_start_at"]), local(x["due_at"]), ", ".join(x["after"]) or "-", x["runbook"] or "-",
+            x["status"], None, None, None] for i, x in enumerate(plan["sequence"], start=1)],
+          [5, 10, 30, 36, 18, 16, 17, 17, 12, 22, 14, 17, 16, 36], dates=(7, 8), to_fill=(12, 13, 14),
+          intro="In the order they can run: an activity starts once those in 'After' are done. "
+                "Fill in the yellow columns as you go, then upload this file as evidence when ResilienceAI is back.")
+    sheet("Readiness", ["Ref", "Condition", "Owner", "Team", "Mandatory", "Status when made"],
+          [[r["reference"] or "-", r["title"], r["owner"] or "Test manager", r["team"] or "-",
+            "Yes" if r["mandatory"] else "No", r["status"]] for r in plan["readiness"]], [10, 50, 22, 24, 11, 16])
+    sheet("Milestones", ["Milestone", "Planned", "Status when made"],
+          [[m["title"], local(m["planned_at"]), m["status"]] for m in plan["milestones"]], [50, 18, 16], dates=(2,))
+
+    wb.properties.title, wb.properties.creator = f"{e['code']} offline pack", "ResilienceAI"
+    buf = io.BytesIO()
+    wb.save(buf)
+    _downloaded(ctx, event_id, plan, fp, "xlsx")
+    return buf.getvalue(), f"{e['code']}-offline-pack.xlsx"
 
 
 def set_my_phone(ctx: Ctx, phone: str | None) -> dict:

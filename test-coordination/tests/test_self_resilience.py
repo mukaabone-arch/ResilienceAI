@@ -57,6 +57,21 @@ def test_offline_pack(as_, world):
     assert "RTO 120 minutes" in pages
     s = tm.get(f"/test-events/{ev['id']}/offline-pack/status", expect=200).json()
     assert s["last_download"]["by"] == "Meera Iyer" and s["last_download"]["up_to_date"]
+    # The same pack as a workbook: one sheet per section, in the same order, and it counts as current too
+    r = tm.get(f"/test-events/{ev['id']}/offline-pack.xlsx", expect=200)
+    assert r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ["Test", "Contacts", "Sequence", "Readiness", "Milestones"]
+    contacts = [[c.value for c in row] for row in wb["Contacts"].iter_rows(min_row=2)]
+    assert ["+91 98200 12345"] == [row[3] for row in contacts if row[0] == "Rahul Das"]
+    seq = wb["Sequence"]
+    assert [c.value for c in seq[3]][-3:] == ["Done at", "Done by", "Notes"]
+    assert [seq.cell(i, 2).value for i in (4, 5)] == ["NW-01", "DB-02"]
+    facts = {row[0].value: row[1].value for row in wb["Test"].iter_rows(min_row=5) if row[0].value}
+    assert facts["Recovery time objective (RTO)"] == "120 minutes" and isinstance(facts["Window starts"], datetime)
+    last = tm.get(f"/test-events/{ev['id']}/offline-pack/status", expect=200).json()["last_download"]
+    assert last["format"] == "xlsx" and last["up_to_date"]
     # The plan changes: the pack is out of date
     tm.post(f"/test-events/{ev['id']}/activities", expect=201, json={"activity_code": "APP-01", "title": "Start the app tier"})
     assert not tm.get(f"/test-events/{ev['id']}/offline-pack/status", expect=200).json()["last_download"]["up_to_date"]
@@ -91,6 +106,7 @@ def test_read_only_site_serves_reads_and_refuses_changes(as_, world, standby):
         before = c.execute(text("SELECT count(*) FROM test_event_audit")).scalar()
     r = tm.get(f"/test-events/{ev['id']}/offline-pack.pdf", expect=200)                # the reason a standby exists
     assert r.content.startswith(b"%PDF")
+    assert tm.get(f"/test-events/{ev['id']}/offline-pack.xlsx", expect=200).content.startswith(b"PK")
     with worker_engine().begin() as c:
         assert c.execute(text("SELECT count(*) FROM test_event_audit")).scalar() == before   # logged, not stored
     err = tm.post(f"/test-events/{ev['id']}/activities", expect=503, json={"activity_code": "X-1", "title": "No"}).json()
