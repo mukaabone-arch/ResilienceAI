@@ -42,13 +42,16 @@ ROLE_NAMES = {
     "ExternalVendor": "External vendor", "Auditor": "Auditor", "ModelRiskCommittee": "Model-risk committee", "CISO": "CISO"}
 INSIGHT_ROLES = (Role.ADMIN, Role.PROGRAMME_MANAGER)
 PROMPT_VERSION = "help-v1"
-MIN_SCORE = 3.0                  # below this the question isn't about anything the help covers
+MIN_SCORE = 6.0                  # below this the question isn't about anything the help covers
+MIN_COVERAGE = 0.7               # share of the question's words the help must know ("who does the CEO report to": 1 of 3)
 STOP = set("""a an and are as at be by can do does for from get go has have how i if in is it its me my of on or our
 should so that the their them then there this to up use was we what when where which who why will with you your
-please want need tell show give any about into would could whats im dont cant isnt doesnt""".split())
+please want need tell show give any about into would could whats im dont cant isnt doesnt
+sent send got get make made said say thing someth anyth everyth just also still already now today""".split())
 
 
 def _stem(w: str) -> str:
+    w = re.sub(r"iz(e|ed|es|ing|ation|ations)$", r"is\1", w)      # organization = organisation, authorize = authorise
     for suf in ("ing", "ed", "es", "s"):
         if len(w) > len(suf) + 3 and w.endswith(suf):
             return w[: -len(suf)]
@@ -154,6 +157,14 @@ def search(question: str, page: str | None = None, roles: set[str] | None = None
     return scored[:limit]
 
 
+def coverage(question: str, names: list[str] | None = None) -> float:
+    """How much of the question is in the help's vocabulary. Off-topic questions often share one word with an
+    article ("report") while the words that carry the meaning ("CEO") appear nowhere in the help.
+    People's names are left out: "Rahul Das sent it" says nothing about what the question is."""
+    words = set(tokens(question)) - set(tokens(" ".join(names or [])))
+    return sum(1 for w in words if w in library()["idf"]) / len(words) if words else 0.0
+
+
 def _passage(a: dict, question: str) -> str:
     """The part of the article (a heading's section, or the opening) that best matches the question."""
     parts, cur = [], {"heading": None, "lines": []}
@@ -245,7 +256,9 @@ def ask(ctx: Ctx, question: str, page: str | None = None, transport=None) -> dic
     if len(q) > 500:
         raise Unprocessable("Keep the question under 500 characters")
     roles = _roles(ctx)
-    hits = [h for h in search(q, page, roles) if h[0] >= MIN_SCORE]
+    u = t("users")
+    names = [r.display_name for r in ctx.conn.execute(select(u.c.display_name))]
+    hits = [h for h in search(q, page, roles) if h[0] >= MIN_SCORE] if coverage(q, names) >= MIN_COVERAGE else []
     hits = [h for h in hits if h[0] >= 0.5 * hits[0][0]] if hits else []        # weak runners-up only add noise
     provider, model, why = "rules", None, None
     if not hits:
@@ -257,8 +270,6 @@ def ask(ctx: Ctx, question: str, page: str | None = None, transport=None) -> dic
     else:
         answer = None
         if settings.ai_provider == "anthropic" and settings.anthropic_api_key:
-            u = t("users")
-            names = [r.display_name for r in ctx.conn.execute(select(u.c.display_name))]
             answer, model, why = _model_answer(q, hits, roles, names, transport)
             if answer:
                 provider = "anthropic"

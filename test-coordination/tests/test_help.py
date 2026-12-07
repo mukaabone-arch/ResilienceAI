@@ -53,11 +53,27 @@ def test_every_article_is_well_formed():
         assert all(x in lib["by_id"] for x in a["links"]), f"{a['id']} links to a missing article"
 
 
+# Questions the help doesn't cover, though some share a word with an article
+OFF_TOPIC = ["who does the CEO reports in the organization", "report a bug in my laptop", "who approves my leave request",
+             "what's the weather in Paris tomorrow", "reset my laptop password", "what is the org chart",
+             "book a meeting room for the test", "who is the CEO"]
+
+
 @pytest.mark.parametrize("question,expected", QUESTIONS)
 def test_questions_find_the_right_article(question, expected):
     hits = helpsvc.search(question)
     assert hits and hits[0][1]["id"] == expected, [(round(s, 1), a["id"]) for s, a in hits]
-    assert hits[0][0] >= helpsvc.MIN_SCORE
+    assert hits[0][0] >= helpsvc.MIN_SCORE and helpsvc.coverage(question) >= helpsvc.MIN_COVERAGE
+
+
+@pytest.mark.parametrize("question", OFF_TOPIC)
+def test_off_topic_questions_are_not_answered(as_, question):
+    r = as_("arjun.pm").post("/help/ask", expect=200, json={"question": question, "page": "/help"}).json()
+    assert not r["answered"] and "couldn't find" in r["answer"]
+
+
+def test_us_and_uk_spellings_match():
+    assert helpsvc.tokens("organization authorize") == helpsvc.tokens("organisation authorise")
 
 
 def test_articles_and_article(as_):
