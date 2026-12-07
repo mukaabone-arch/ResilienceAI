@@ -23,6 +23,8 @@ from . import config
 log = logging.getLogger("resilienceai.site")
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+# POSTs that only read (nothing is stored on a read-only site), so they keep working on a standby
+READ_ONLY_SAFE = {"/api/v1/help/ask"}
 
 
 def read_only() -> bool:

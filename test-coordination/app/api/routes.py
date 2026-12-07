@@ -246,6 +246,36 @@ def offline_pack_status(event_id: UUID, ctx: Ctx = D):
     return offline.status(ctx, event_id)
 
 
+@router.get("/help/articles", tags=["help"], summary="Help articles, grouped by section, marked for your roles")
+def help_articles(ctx: Ctx = D):
+    from ..services import help as helpsvc
+    return helpsvc.articles(ctx)
+
+
+@router.get("/help/articles/{article_id}", tags=["help"], summary="One help article (Markdown) and related articles")
+def help_article(article_id: str, ctx: Ctx = D):
+    from ..services import help as helpsvc
+    return helpsvc.article(ctx, article_id)
+
+
+@router.post("/help/ask", tags=["help"], summary="Ask ResilienceAI a how-to question, answered from the help articles")
+def help_ask(data: sc.HelpAskIn, ctx: Ctx = D):
+    from ..services import help as helpsvc
+    return helpsvc.ask(ctx, data.question, data.page)
+
+
+@router.put("/help/questions/{question_id}/feedback", tags=["help"], summary="Say whether an answer helped")
+def help_feedback(question_id: UUID, data: sc.HelpFeedbackIn, ctx: Ctx = D):
+    from ..services import help as helpsvc
+    return helpsvc.feedback(ctx, question_id, data.helpful)
+
+
+@router.get("/help/questions", tags=["help"], summary="Questions the help didn't answer, for administrators")
+def help_questions(limit: int = Query(50, le=500), ctx: Ctx = D):
+    from ..services import help as helpsvc
+    return helpsvc.insights(ctx, limit)
+
+
 @router.put("/me/contact", tags=["directory"], summary="Your phone number, for offline packs")
 def my_contact(data: sc.ContactIn, ctx: Ctx = D):
     from ..services import offline
