@@ -4,7 +4,7 @@ section: Planning a test
 order: 3
 roles: TestManager, DRProgrammeManager
 page: /tests
-keywords: activity, activities, task, step, sequence, dependency, dependencies, order, predecessor, owner, due, evidence required, runbook link
+keywords: activity, activities, task, step, sequence, dependency, dependencies, depends on, waits for, order, predecessor, owner, due, evidence required, runbook link
 summary: Break the test into activities with owners and due times, and set which must finish first.
 ---
 ## Add an activity
@@ -17,9 +17,12 @@ summary: Break the test into activities with owners and due times, and set which
 
 ## Dependencies
 
-A dependency says which activity must finish first, for example NW-01 (network routing) before DB-02 (database recovery). The **Dependencies** map on the **Activities** tab shows them, and activities waiting on another show as waiting. The offline pack lists activities in this order.
+A dependency says which activity must finish first, for example NW-01 (network routing) before DB-02 (database recovery).
 
-Dependencies are currently added through the ResilienceAI API (for example by an integration or your administrator), not from this screen.
+- When adding an activity, tick the activities it waits for under **Depends on**.
+- For an existing activity, choose **Change** beside "Waits for", or **Set what it waits for**, and tick or untick activities. Choose **Save**.
+
+A loop (two activities waiting for each other, directly or through others) is refused. The **Dependencies** map on the **Activities** tab shows the order, and activities still waiting show as held upstream. The offline pack lists activities in this order.
 
 ## Link a runbook
 

@@ -6,7 +6,7 @@ import re
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import and_, insert, select, update
+from sqlalchemy import and_, delete, insert, select, update
 
 from .. import authz
 from ..db import t
@@ -79,7 +79,52 @@ def create_activity(ctx: Ctx, event_id: UUID, data: dict) -> dict:
         is_mandatory=data.get("is_mandatory", True), evidence_required=data.get("evidence_required", False),
         review_status=review, **fields).returning(a)).mappings().one())
     audit.record(ctx, "activity.created", "Activity", r["id"], event_id=event_id, new=r)
+    if data.get("depends_on"):
+        r["depends_on"] = _set_predecessors(ctx, event_id, r["id"], data["depends_on"])["depends_on"]
     return r
+
+
+def _set_predecessors(ctx: Ctx, event_id: UUID, activity_id: UUID, wanted: list[UUID]) -> dict:
+    """Make `wanted` the activities that must finish before this one: adds and removes edges, refusing cycles."""
+    a, d = t("test_activities"), t("test_dependencies")
+    wanted = list(dict.fromkeys(wanted))
+    codes = {r.id: r.activity_code for r in ctx.conn.execute(select(a.c.id, a.c.activity_code).where(a.c.event_id == event_id))}
+    if activity_id in wanted:
+        raise Unprocessable("An activity can't depend on itself")
+    missing = [x for x in wanted if x not in codes]
+    if missing:
+        raise Unprocessable("Every activity it depends on must belong to this test")
+    _, edges = _graph(ctx, event_id)
+    current = {e.predecessor for e in edges if e.successor == activity_id}
+    removed, added = current - set(wanted), [x for x in wanted if x not in current]
+    kept = [e for e in edges if not (e.successor == activity_id and e.predecessor in removed)]
+    for pred in added:
+        new = dep.Edge(pred, activity_id, True)
+        try:
+            dep.validate_new_edge(kept, new)
+        except dep.DependencyError:
+            raise Unprocessable(f"{codes[activity_id]} can't wait for {codes[pred]}: {codes[pred]} already waits for "
+                                f"{codes[activity_id]}, directly or through other activities") from None
+        kept.append(new)
+    if removed:
+        ctx.conn.execute(delete(d).where(and_(d.c.successor_activity_id == activity_id, d.c.predecessor_activity_id.in_(removed))))
+    for pred in added:
+        ctx.conn.execute(insert(d).values(tenant_id=ctx.me.tenant_id, event_id=event_id, predecessor_activity_id=pred,
+                                          successor_activity_id=activity_id, dependency_type="finish-to-start", is_mandatory=True))
+    after = sorted((codes[x] for x in wanted), key=str)
+    if removed or added:
+        audit.record(ctx, "dependency.changed", "Activity", activity_id, event_id=event_id,
+                     old={"depends_on": sorted(codes[x] for x in current)}, new={"depends_on": after})
+    return {"activity_id": activity_id, "depends_on": [{"id": x, "activity_code": codes[x]} for x in wanted]}
+
+
+def set_predecessors(ctx: Ctx, activity_id: UUID, wanted: list[UUID]) -> dict:
+    act, ev = child_of_event(ctx, "test_activities", activity_id, for_update=True)
+    authz.require_manage(ctx, ev)
+    authz.require_writer(ctx)
+    if S(ev["lifecycle_status"]) in (S.CLOSED, S.CANCELLED):
+        raise Conflict("The test is closed")
+    return _set_predecessors(ctx, ev["id"], activity_id, wanted)
 
 
 def list_activities(ctx: Ctx, event_id: UUID) -> list[dict]:
@@ -95,6 +140,7 @@ def list_activities(ctx: Ctx, event_id: UUID) -> list[dict]:
     for x in acts:
         st = states[x["id"]]
         x["dependency_state"], x["blocking_activities"] = st.state, st.blocking_activities
+        x["depends_on"] = [e.predecessor for e in edges if e.successor == x["id"]]
         x["is_overdue"] = bool(x["due_at"] and x["due_at"] < now() and x["status"] != "Completed")
     if ctx.me.is_external:  # vendors see only their own assignments
         acts = [x for x in acts if x["owner_user_id"] == ctx.me.user_id]

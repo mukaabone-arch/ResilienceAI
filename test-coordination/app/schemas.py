@@ -129,6 +129,11 @@ class ActivityIn(Model):
     evidence_required: bool = False
     review_required: bool = False
     reviewer_user_id: Optional[UUID] = None
+    depends_on: list[UUID] = Field(default_factory=list, max_length=50)
+
+
+class PredecessorsIn(Model):
+    depends_on: list[UUID] = Field(max_length=50)
 
 
 class ActivityPatch(Model):
