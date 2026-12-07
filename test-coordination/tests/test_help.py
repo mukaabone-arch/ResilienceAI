@@ -38,6 +38,8 @@ QUESTIONS = [
     ("give the examiner the audit pack", "reports-audit"),
     ("add my mobile number", "phone-number"),
     ("pause the live test", "run-live"),
+    ("how do I make DB-02 wait for NW-01", "activities"),
+    ("set what an activity depends on", "activities"),
 ]
 
 

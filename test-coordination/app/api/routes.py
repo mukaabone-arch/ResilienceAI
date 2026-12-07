@@ -400,6 +400,12 @@ def add_dependency(event_id: UUID, data: sc.DependencyIn, ctx: Ctx = D):
     return work.add_dependency(ctx, event_id, body(data))
 
 
+@router.put("/test-activities/{activity_id}/dependencies", tags=["dependencies"],
+            summary="Set which activities must finish before this one (adds and removes; refuses cycles)")
+def set_predecessors(activity_id: UUID, data: sc.PredecessorsIn, ctx: Ctx = D):
+    return work.set_predecessors(ctx, activity_id, data.depends_on)
+
+
 @router.get("/test-events/{event_id}/dependencies", tags=["dependencies"])
 def dependency_map(event_id: UUID, ctx: Ctx = D):
     return work.dependency_map(ctx, event_id)

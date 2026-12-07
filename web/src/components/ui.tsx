@@ -42,11 +42,12 @@ export function Loading({ what = "Loading" }: { what?: string }) {
   return <p className="muted small" aria-live="polite">{what}…</p>;
 }
 
-export type DialogField = { name: string; label: string; kind?: "text" | "textarea" | "select" | "datetime"; required?: boolean;
+export type DialogField = { name: string; label: string; kind?: "text" | "textarea" | "select" | "datetime" | "multi"; required?: boolean;
   options?: { value: string; label: string }[]; hint?: string; initial?: string };
 
 /**
  * A small modal for actions that need input (reason, comment, choice).
+ * A "multi" field is a list of tick boxes; its value is the chosen option values joined by commas.
  * Resolves with the field values, or null when cancelled.
  */
 export function useDialog() {
@@ -89,7 +90,27 @@ function Dialog({ title, description, confirm, danger, fields, onDone }: {
         </header>
         {fields.length > 0 && (
           <div className="body">
-            {fields.map((f, i) => (
+            {fields.map((f, i) => f.kind === "multi" ? (
+              <fieldset className="field multi" key={f.name}>
+                <legend>{f.label}{f.required ? "" : " (optional)"}</legend>
+                {!f.options?.length ? <span className="hint">Nothing to choose yet.</span> : (
+                  <div className="multi-list">
+                    {f.options.map((o, j) => {
+                      const chosen = (vals[f.name] || "").split(",").filter(Boolean);
+                      const on = chosen.includes(o.value);
+                      return (
+                        <label key={o.value} className="multi-option">
+                          <input type="checkbox" checked={on} ref={(el) => { if (i === 0 && j === 0) first.current = el; }}
+                            onChange={() => setVals({ ...vals, [f.name]: (on ? chosen.filter((x) => x !== o.value) : [...chosen, o.value]).join(",") })} />
+                          <span>{o.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+                {f.hint && <span className="hint">{f.hint}</span>}
+              </fieldset>
+            ) : (
               <div className="field" key={f.name}>
                 <label htmlFor={`f-${f.name}`}>{f.label}{f.required ? "" : " (optional)"}</label>
                 {f.kind === "textarea" ? (

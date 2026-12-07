@@ -160,14 +160,32 @@ export function ActivitiesTab(ctx: Ctx) {
         ...(people ?? []).map((p) => ({ value: p.id, label: `${p.display_name} (${p.event_role})` }))] },
       { name: "due_at", label: "Due (your local time)", hint: "Format 2027-02-18 14:00" },
       { name: "evidence_required", label: "Evidence required", kind: "select", options: [{ value: "no", label: "No" }, { value: "yes", label: "Yes" }] },
+      ...(acts?.length ? [{ name: "depends_on", label: "Depends on", kind: "multi" as const, options: actOptions(),
+        hint: "It can start once these are done" }] : []),
     ] });
     if (!v) return;
     const due = v.due_at ? new Date(v.due_at.replace(" ", "T")) : null;
     run(() => api("POST", `/test-events/${ev.id}/activities`, {
       activity_code: v.activity_code, title: v.title, stakeholder_id: v.stakeholder_id || undefined,
       due_at: due && !isNaN(due.getTime()) ? due.toISOString() : undefined, evidence_required: v.evidence_required === "yes",
+      depends_on: (v.depends_on || "").split(",").filter(Boolean),
     }), "Activity added");
   }
+
+  function actOptions(except?: string) {
+    return (acts ?? []).filter((x) => x.id !== except).map((x) => ({ value: x.id, label: `${x.activity_code}  ${x.title}` }));
+  }
+
+  async function editDeps(a: any) {
+    const v = await ask({ title: `What must finish before ${a.activity_code}?`, confirm: "Save",
+      description: "Untick everything if it can start at any time. A loop (two activities waiting for each other) is refused.",
+      fields: [{ name: "depends_on", label: "Depends on", kind: "multi", options: actOptions(a.id), initial: (a.depends_on ?? []).join(",") }] });
+    if (!v) return;
+    run(async () => { await api("PUT", `/test-activities/${a.id}/dependencies`, { depends_on: (v.depends_on || "").split(",").filter(Boolean) }); reloadMap(); },
+      `${a.activity_code} dependencies saved`);
+  }
+  const codeOf = (id: string) => acts?.find((x) => x.id === id)?.activity_code ?? "?";
+  const canEditDeps = ev.can_manage && !["Closed", "Cancelled"].includes(ev.lifecycle_status);
 
   return (
     <div className="stack">
@@ -186,6 +204,10 @@ export function ActivitiesTab(ctx: Ctx) {
                 <tr key={a.id}>
                   <td><span className="code">{a.activity_code}</span><div className="title" style={{ fontSize: "var(--t-sm)" }}>{a.title}</div>
                     {a.blocked_reason && <div className="sub" style={{ color: "var(--blocked)" }}>{a.blocked_reason}</div>}
+                    {(a.depends_on?.length > 0 || canEditDeps) && (
+                      <div className="dep-line">{a.depends_on?.length ? `Waits for ${a.depends_on.map(codeOf).join(", ")}.` : ""}
+                        {canEditDeps && <button type="button" className="btn quiet xs" onClick={() => editDeps(a)}>
+                          {a.depends_on?.length ? "Change" : "Set what it waits for"}</button>}</div>)}
                     <RunbookLine a={a} mode={ev.execution?.mode} />
                     {!me.is_external && <RunRequest a={a} ev={ev} meId={me.user_id} run={run} />}</td>
                   <td>{a.owner_name ? <>{a.owner_name.replace(/ \(agent\)$/, "")}{/ \(agent\)$/.test(a.owner_name) && <span className="agent-tag">AI agent</span>}</>
