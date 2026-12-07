@@ -1,0 +1,26 @@
+---
+title: Create a test
+section: Planning a test
+order: 1
+roles: TestManager, DRProgrammeManager
+page: /tests/new
+keywords: new test, create, schedule, window, plan, recurring, repeat, series, quarterly, rto, rpo, recovery targets, criticality, category, business service
+summary: Create a test with its window, criticality, business services and accountable people.
+---
+Test managers and programme managers can create tests.
+
+## Steps
+
+1. Open **Tests** and choose **New test**.
+2. Under **What is being tested**, give a title (for example Core Banking DR Simulation), a category, a criticality and the business services in scope.
+3. Under **When**, set the start and end of the window and the time zone. To repeat it, pick **Monthly**, **Quarterly**, **Every 6 months**, **Yearly** or **Weekly**. Otherwise leave **Does not repeat**.
+4. Optionally set recovery targets: RTO and RPO in minutes (for example 240 and 15).
+5. Under **Who is accountable**, choose the test manager and the owner.
+6. Check the **Schedule check** panel. It warns about clashes with other tests and blackout periods.
+7. Save. The test starts in **Draft**.
+
+## Next
+
+- [Add people and teams](/help/add-people)
+- [Add activities and dependencies](/help/activities)
+- [Set readiness conditions](/help/readiness)

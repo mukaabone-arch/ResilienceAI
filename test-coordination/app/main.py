@@ -31,7 +31,8 @@ app.include_router(router, prefix="/api/v1")
 async def log_agent_calls(request: Request, call_next):
     """Every call an agent makes, allowed or refused, goes into the agent action log."""
     from . import site
-    if site.read_only() and request.method in site.WRITE_METHODS and request.url.path.startswith("/api/"):
+    if (site.read_only() and request.method in site.WRITE_METHODS and request.url.path.startswith("/api/")
+            and request.url.path not in site.READ_ONLY_SAFE):
         return JSONResponse(status_code=503, headers={"Retry-After": "300"},
                             content={"error": site.message(), "details": ["read_only_site"]})
     response = await call_next(request)

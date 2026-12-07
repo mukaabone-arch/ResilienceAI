@@ -7,6 +7,7 @@ import type { AccountInfo } from "@azure/msal-browser";
 import { api, useApi } from "@/lib/api";
 import { BreakGlass, endBreakGlass, getBreakGlass, initEntra, loadAuthConfig, signInWithMicrosoft, signOut } from "@/lib/auth";
 import { BreakGlassBanner, BreakGlassPage } from "./BreakGlass";
+import { AskDrawer } from "./AskResilienceAI";
 import { fmtDateTime, roleName } from "@/lib/format";
 import { MeContext } from "@/lib/me";
 import { getSession, Session, setSession } from "@/lib/session";
@@ -31,6 +32,7 @@ const ICONS: Record<string, ReactNode> = {
   "/reports": <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></>,
   "/command": <><path d="M4.5 18a8.5 8.5 0 1 1 15 0" /><path d="m12 13.5 4-4" /><circle cx="12" cy="14" r="1.3" /></>,
   "/coverage": <><path d="M12 3a9 9 0 1 0 9 9h-9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></>,
+  "/help": <><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8" /><circle cx="12" cy="17.2" r="0.6" fill="currentColor" /></>,
   "/governance": <><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.2 7.5 9.5 4.3-1.3 7.5-5 7.5-9.5V6z" /><path d="m9 12 2.2 2.2L15.5 10" /></>,
 };
 
@@ -139,6 +141,7 @@ function useSmallScreenHelpers() {
 
 function Shell({ children, sso = false, breakGlass }: { children: ReactNode; sso?: boolean; breakGlass?: BreakGlass }) {
   const path = usePathname();
+  const [asking, setAsking] = useState(false);
   useSmallScreenHelpers();
   const { data: me, error } = useApi<any>("/me");
   const { data: ws } = useApi<any>(me ? "/me/workspace" : null);
@@ -158,6 +161,7 @@ function Shell({ children, sso = false, breakGlass }: { children: ReactNode; sso
     ...(isPortfolio ? [{ href: "/command", label: "Command centre" }] : []),
     ...(me?.roles?.some((r: string) => COVERAGE_ROLES.includes(r)) ? [{ href: "/coverage", label: "Coverage" }] : []),
     ...(me?.roles?.some((r: string) => GOVERNANCE_ROLES.includes(r)) ? [{ href: "/governance", label: "Governance" }] : []),
+    { href: "/help", label: "Help" },
   ];
   return (
     <div className={breakGlass ? "shell has-bg" : "shell"}>
@@ -176,6 +180,13 @@ function Shell({ children, sso = false, breakGlass }: { children: ReactNode; sso
             </Link>
           ))}
         </nav>
+        {me && !me.is_agent && (
+          <button type="button" className="ask-open" onClick={() => setAsking(true)} aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z" /><path d="M9.6 10a2.4 2.4 0 0 1 4.7.7c0 1.5-2.3 1.9-2.3 3.3" /></svg>
+            Ask ResilienceAI
+          </button>
+        )}
         <div className="rail-foot">
           {me && (
             <>
@@ -204,7 +215,8 @@ function Shell({ children, sso = false, breakGlass }: { children: ReactNode; sso
             <Link href="/setup" className="btn primary">Choose now</Link></div>
         )}
         {/* Pages render only once the person is known, and all read the same identity. */}
-        {me ? <MeContext.Provider value={me}>{children}</MeContext.Provider> : <p className="muted small">Loading…</p>}
+        {me ? <MeContext.Provider value={me}>{children}<AskDrawer open={asking} onClose={() => setAsking(false)} /></MeContext.Provider>
+          : <p className="muted small">Loading…</p>}
       </main>
     </div>
   );

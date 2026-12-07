@@ -397,3 +397,12 @@ class CoveragePolicyIn(Model):
 
 class ContactIn(Model):
     phone: Optional[str] = Field(default=None, max_length=40)
+
+
+class HelpAskIn(Model):
+    question: str = Field(max_length=2000)
+    page: Optional[str] = Field(default=None, max_length=500)
+
+
+class HelpFeedbackIn(Model):
+    helpful: bool

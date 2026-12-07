@@ -628,6 +628,22 @@ when provisioning (`scripts.entra add-user ... --phone "+91 98200 12345"`). Each
 content: the test shows who downloaded the latest pack and whether the plan has changed since. Downloads are audited.
 External vendors can't download packs, because they list everyone's contact details.
 
+## Help and Ask ResilienceAI
+
+Every page has **Help** in the menu and an **Ask ResilienceAI** button. The help articles are Markdown files in
+`test-coordination/app/help/` (front matter: title, section, order, roles, page, keywords, summary). They are the single
+source for the Help page, Ask ResilienceAI and the training guide: edit a file and redeploy to change all three.
+
+Ask ResilienceAI answers how-to questions from those articles only, never from test data:
+
+- With `AI_PROVIDER=rules` (default) it returns the best-matching passage of the best article, word for word.
+- With `AI_PROVIDER=anthropic` the model writes the answer from the top articles. People's names in the question are
+  replaced before sending; an answer citing articles it wasn't given, containing a web address or running too long is
+  discarded and the article passage is used instead (the reason is kept).
+- Questions are stored in `help_questions` (migration `018_help_questions`) with the articles used and whether the
+  person found it helpful. Administrators and programme managers see the unanswered and unhelpful ones on the Help
+  page, to know which article to write next. On a read-only site, asking still works and nothing is stored.
+
 ## Monitoring
 
 | Endpoint | For | Answers |
