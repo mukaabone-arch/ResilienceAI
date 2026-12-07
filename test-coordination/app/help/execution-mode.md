@@ -26,6 +26,6 @@ The CISO or an administrator can do this.
 ## For one service or test
 
 - Use **Set lower** on a business service, under **Business services**.
-- Use **Run this test with less automation** on a test's **Overview** tab.
+- Use **Use less automation** on a test's **Overview** tab.
 
 A test's mode is fixed when it goes live, so a change applies to tests not yet live unless you choose otherwise.
