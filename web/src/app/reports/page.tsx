@@ -16,7 +16,7 @@ export default function Reports() {
   const { data: me } = useMe();
   const canPortfolio = hasRole(me, ...PORTFOLIO);
   const { data: programmes } = useApi<any[]>("/test-programmes");
-  const { data: tests, error } = useApi<any[]>("/test-events");
+  const { data: tests, error } = useApi<any[]>("/test-events?limit=1000");
   const [programme, setProgramme] = useState("");
   const [tz, setTz] = useState("Asia/Kolkata");
   const { run, busy, feedback } = useAction();

@@ -21,7 +21,7 @@ export default function Tests() {
   const router = useRouter();
   const [filter, setFilter] = useState("");
   const [q, setQ] = useState("");
-  const { data, error } = useApi<any[]>(`/test-events${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+  const { data, error } = useApi<any[]>(`/test-events?limit=1000${q ? `&q=${encodeURIComponent(q)}` : ""}`);
   const { data: me } = useMe() as { data: any };
   const canCreate = me?.roles?.some((r: string) => ["DRProgrammeManager", "TestManager"].includes(r));
 
@@ -37,6 +37,7 @@ export default function Tests() {
         <div className="btn-row" style={{ alignItems: "center" }}>
           <input className="input" style={{ width: 260 }} placeholder="Search by name or code" aria-label="Search tests"
             value={q} onChange={(e) => setQ(e.target.value)} />
+          {canCreate && <Link className="btn" href="/tests/import">Import from Excel</Link>}
           {canCreate && <Link className="btn primary" href="/tests/new">New test</Link>}
         </div>
       </div>

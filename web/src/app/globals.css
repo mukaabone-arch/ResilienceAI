@@ -811,6 +811,21 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ci-table thead th { position: sticky; top: 0; background: var(--bg, #fff); }
 .ci-skip td { color: var(--ink-3); }
 .ci-error td { background: var(--blocked-tint, #fdecea); }
+/* Programme import */
+.pi-form { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(260px, 1.4fr) auto; gap: 16px; align-items: end; }
+@media (max-width: 760px) { .pi-form { grid-template-columns: 1fr; } }
+.pi-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .pi-counts { grid-template-columns: 1fr; } }
+.pi-count { text-align: left; font: inherit; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-control); color: var(--ink); }
+.pi-count:hover { border-color: var(--action); }
+.pi-count[aria-pressed="true"] { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
+.pi-count:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.pi-count-label { font-size: var(--t-sm); font-weight: 600; color: var(--ink-2); }
+.pi-count-num { font-size: 22px; font-weight: 700; }
+.pi-count-num span { font-size: var(--t-sm); font-weight: 500; color: var(--ink-2); }
+.pi-count-sub { font-size: var(--t-sm); color: var(--ink-3); }
+.pi-table { max-height: 56vh; }
 
 /* Coverage */
 .cov-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
