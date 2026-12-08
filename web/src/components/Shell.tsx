@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import type { AccountInfo } from "@azure/msal-browser";
-import { api, useApi } from "@/lib/api";
-import { BreakGlass, endBreakGlass, getBreakGlass, initEntra, loadAuthConfig, signInWithMicrosoft, signOut } from "@/lib/auth";
+import { api, ApiError, useApi } from "@/lib/api";
+import { BreakGlass, endBreakGlass, getBreakGlass, getDemoToken, initEntra, loadAuthConfig, setDemoToken, signInWithMicrosoft, signOut } from "@/lib/auth";
 import { BreakGlassBanner, BreakGlassPage } from "./BreakGlass";
 import { AskDrawer } from "./AskResilienceAI";
 import { fmtDateTime, roleName } from "@/lib/format";
@@ -52,7 +52,7 @@ const GOVERNANCE_ROLES = ["ModelRiskCommittee", "CISO", "EnterpriseProgrammeAdmi
 type AuthState =
   | { kind: "loading" }
   | { kind: "unreachable" }
-  | { kind: "dev"; session: Session | null }
+  | { kind: "dev"; session: Session | null; demoGate: boolean; demoToken: string | null }
   | { kind: "sso"; account: AccountInfo | null; error?: string; breakGlass?: boolean };
 
 function friendlySignInError(e: unknown): string {
@@ -75,10 +75,12 @@ export function AppFrame({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     let live = true;
-    const syncDev = () => live && setAuth({ kind: "dev", session: getSession() });
+    let demoGate = false;
+    const syncDev = () => live && setAuth({ kind: "dev", session: getSession(), demoGate, demoToken: getDemoToken() });
     loadAuthConfig()
       .then(async (cfg) => {
         if (cfg.mode === "dev") {
+          demoGate = !!cfg.demo_signin;
           syncDev();
           window.addEventListener("resilienceai-session", syncDev);
           return;
@@ -97,12 +99,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
   if (path === "/break-glass") return <BreakGlassPage />;
   if (bg?.status === "Active") return <Shell key={"bg" + bg.request_code} breakGlass={bg}>{children}</Shell>;
   if (auth.kind === "loading") return null;
-  if (auth.kind === "unreachable") return <SignIn />;   // shows how to start the API
+  if (auth.kind === "unreachable") return <SignIn demoToken={null} />;   // shows how to start the API
   if (auth.kind === "sso") {
     return auth.account ? <Shell key={auth.account.homeAccountId} sso>{children}</Shell>
       : <MicrosoftSignIn error={auth.error} breakGlass={auth.breakGlass} />;
   }
-  if (!auth.session) return <SignIn />;
+  if (auth.demoGate && !auth.demoToken) return <DemoSignIn />;
+  if (!auth.session) return <SignIn demoToken={auth.demoGate ? auth.demoToken : null} />;
   return <Shell key={auth.session.subject + auth.session.tenantId}>{children}</Shell>;
 }
 
@@ -295,21 +298,71 @@ function initials(name: string) {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
 }
 
-function SignIn() {
+/** Demo only: one super-user sign-in before choosing who to act as. Organisations use their own single sign-on. */
+function DemoSignIn() {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!username.trim() || !password) { setErr("Enter the user name and password."); return; }
+    setBusy(true); setErr(null);
+    try {
+      const r = await api<{ token: string }>("POST", "/dev/demo-sign-in", { username, password });
+      setSession(null);            // start from "Choose who to act as"
+      setDemoToken(r.token);
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : "Sign-in didn't complete. Try again.");
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="signin">
+      <SignInSide footnote="Demo sign-in. Each organisation signs in with its own single sign-on." />
+      <section className="signin-main sso">
+        <form className="sso-card demo-card" onSubmit={submit} noValidate>
+          <h2>Sign in to ResilienceAI</h2>
+          <p className="small" style={{ marginTop: 8 }}>Super user access for this demo. Next, you choose which person to act as.</p>
+          {err && <div className="notice error" role="alert" style={{ marginTop: 16 }}>{err}</div>}
+          <div className="field" style={{ marginTop: 20 }}>
+            <label htmlFor="demo-user">User name</label>
+            <input id="demo-user" className="input" autoComplete="username" autoFocus value={username}
+                   onChange={(e) => setUsername(e.target.value)} />
+          </div>
+          <div className="field" style={{ marginTop: 14 }}>
+            <label htmlFor="demo-pass">Password</label>
+            <input id="demo-pass" className="input" type="password" autoComplete="current-password" value={password}
+                   onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <button type="submit" className="ms-btn" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function SignIn({ demoToken }: { demoToken: string | null }) {
   const [dir, setDir] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tenant, setTenant] = useState<string>("");
   useEffect(() => {
-    api("GET", "/dev/directory")
+    api("GET", "/dev/directory", undefined, demoToken ? { "X-Demo-Token": demoToken } : undefined)
       .then((d) => { setDir(d); setTenant(d.tenants[0]?.id ?? ""); })
-      .catch(() => setErr("Can't reach the ResilienceAI API. Start it with: uvicorn app.main:app (in test-coordination/)."));
-  }, []);
+      .catch((e) => {
+        if (e instanceof ApiError && e.details.includes("demo_signin")) { setDemoToken(null); return; }   // demo password changed
+        setErr("Can't reach the ResilienceAI API. Start it with: uvicorn app.main:app (in test-coordination/).");
+      });
+  }, [demoToken]);
   const people = dir?.users.filter((u: any) => u.tenant_id === tenant) ?? [];
   return (
     <div className="signin">
       <SignInSide footnote="Development sign-in. Production uses your organisation's single sign-on." />
       <section className="signin-main">
-        <h2>Choose who to act as</h2>
+        <div className="picker-head">
+          <h2>Choose who to act as</h2>
+          {demoToken && <button type="button" className="picker-out" onClick={() => { setSession(null); setDemoToken(null); }}>Sign out</button>}
+        </div>
         <p className="muted small" style={{ marginTop: 6 }}>Each person sees only the tests and actions their role allows.</p>
         {err && <div className="notice error" style={{ marginTop: 16 }}>{err}</div>}
         {dir && dir.tenants.length > 1 && (

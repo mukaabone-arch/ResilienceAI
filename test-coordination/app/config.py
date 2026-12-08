@@ -85,11 +85,19 @@ class Settings:
     read_only: str = os.getenv("READ_ONLY", "off")
     site_name: str = os.getenv("SITE_NAME", "")
     site_role: str = os.getenv("SITE_ROLE", "primary")
+    # Demo only (AUTH_MODE=dev): a super-user sign-in shown before "Choose who to act as". Off unless both are set.
+    # Never a production control: each organisation signs in with its own single sign-on (AUTH_MODE=oidc).
+    demo_username: str = os.getenv("DEMO_USERNAME", "")
+    demo_password: str = os.getenv("DEMO_PASSWORD", "")
 
 
     @property
     def read_only_on(self) -> bool:
         return self.read_only.lower() in ("on", "true", "1", "yes")
+
+    @property
+    def demo_signin_on(self) -> bool:
+        return self.auth_mode == "dev" and bool(self.demo_username) and bool(self.demo_password)
 
     @property
     def break_glass_on(self) -> bool:
@@ -115,6 +123,8 @@ def check_production(s: Settings = settings) -> list[str]:
     problems = []
     if s.auth_mode == "dev":
         problems.append("AUTH_MODE=dev lets anyone act as anyone; production needs AUTH_MODE=oidc")
+    if s.demo_username or s.demo_password:
+        problems.append("DEMO_USERNAME and DEMO_PASSWORD are for demos only; remove them in production")
     if ":app@" in s.database_url or "postgres:postgres@" in s.database_url:
         problems.append("DATABASE_URL uses the development password")
     if s.auth_mode == "oidc" and not (s.entra_client_id and s.entra_tenant_id):
