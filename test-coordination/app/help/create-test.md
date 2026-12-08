@@ -9,6 +9,8 @@ summary: Create a test with its window, criticality, business services and accou
 ---
 Test managers and programme managers can create tests.
 
+> Many applications, or a programme already in Excel? Load every test at once with [Import a programme from Excel](/help/import-programme).
+
 ## Steps
 
 1. Open **Tests** and choose **New test**.
@@ -22,5 +24,6 @@ Test managers and programme managers can create tests.
 ## Next
 
 - [Add people and teams](/help/add-people)
+- [Import a programme from Excel](/help/import-programme)
 - [Add activities and dependencies](/help/activities)
 - [Set readiness conditions](/help/readiness)
