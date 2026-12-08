@@ -450,6 +450,28 @@ def readiness_import_template(ctx: Ctx = D):
                     headers={"Content-Disposition": 'attachment; filename="readiness-checklist-template.csv"'})
 
 
+@router.post("/programme-import/preview", tags=["programmes"],
+             summary="Show what a programme workbook would add: applications, tests and activities (nothing is written)")
+async def programme_import_preview(programme_id: UUID = Form(...), file: UploadFile = File(...), ctx: Ctx = D):
+    from ..services import programme_import as pi
+    return pi.preview(ctx, programme_id, file.filename or "", await file.read(pi.MAX_BYTES + 1))
+
+
+@router.post("/programme-import", status_code=201, tags=["programmes"],
+             summary="Import a programme workbook; all or nothing, and only when no row has a problem")
+async def programme_import(programme_id: UUID = Form(...), file: UploadFile = File(...), ctx: Ctx = D):
+    from ..services import programme_import as pi
+    return pi.import_programme(ctx, programme_id, file.filename or "", await file.read(pi.MAX_BYTES + 1))
+
+
+@router.get("/programme-import/template.xlsx", tags=["programmes"], summary="The programme workbook, with examples")
+def programme_import_template(ctx: Ctx = D):
+    from ..services import programme_import as pi
+    return Response(content=pi.template_xlsx(),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="resilienceai-programme-template.xlsx"'})
+
+
 @router.get("/coverage", tags=["coverage"], summary="Testing coverage of every business service against the frequency policy")
 def coverage(ctx: Ctx = D):
     from ..services import coverage as cov
