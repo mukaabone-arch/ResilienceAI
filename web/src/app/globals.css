@@ -450,6 +450,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ms-btn:disabled { opacity: 0.75; cursor: progress; }
 .ms-btn.quiet { background: rgba(255, 255, 255, 0.08); color: #fff; border-color: rgba(255, 255, 255, 0.25); }
 .btn-row .ms-btn { width: auto; flex: 1; }
+/* Demo super-user sign-in: fields on the glass card. */
+.demo-card .input { width: 100%; background: rgba(9, 16, 32, 0.45); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); }
+.demo-card .input:focus { outline: 2px solid #7fc2a0; outline-offset: 1px; border-color: transparent; }
+.picker-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.picker-out { background: none; border: 1px solid rgba(255, 255, 255, 0.25); color: #dfe5ee; border-radius: 8px;
+  padding: 6px 12px; font-size: var(--t-sm); cursor: pointer; }
+.picker-out:hover { border-color: #7fc2a0; color: #fff; }
+.picker-out:focus-visible { outline: 2px solid #7fc2a0; outline-offset: 2px; }
 .ms-btn:focus-visible { outline: 2px solid #7fc2a0; outline-offset: 2px; }
 
 /* Where the browser can't blur, or the person asked for less transparency, the cards go solid. */

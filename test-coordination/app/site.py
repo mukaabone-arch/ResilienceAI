@@ -24,7 +24,7 @@ log = logging.getLogger("resilienceai.site")
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 # POSTs that only read (nothing is stored on a read-only site), so they keep working on a standby
-READ_ONLY_SAFE = {"/api/v1/help/ask"}
+READ_ONLY_SAFE = {"/api/v1/help/ask", "/api/v1/dev/demo-sign-in"}
 
 
 def read_only() -> bool:

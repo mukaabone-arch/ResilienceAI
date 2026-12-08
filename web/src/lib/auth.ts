@@ -10,7 +10,7 @@ import {
 import { getSession } from "./session";
 
 export type AuthConfig =
-  | { mode: "dev"; break_glass?: boolean }
+  | { mode: "dev"; break_glass?: boolean; demo_signin?: boolean }
   | { mode: "oidc"; provider: "entra"; client_id: string; authority: string; scopes: string[]; break_glass?: boolean };
 
 /** A break-glass session (Microsoft sign-in unavailable). Kept for this browser tab only. */
@@ -29,6 +29,16 @@ export async function endBreakGlass(): Promise<void> {
   const bg = getBreakGlass();
   if (bg) await fetch("/api/v1/break-glass/end", { method: "POST", headers: { Authorization: `Bearer ${bg.token}` } }).catch(() => undefined);
   setBreakGlass(null);
+}
+
+/** Demo only: the super-user sign-in in front of "Choose who to act as". Kept for this browser tab only. */
+const DEMO_KEY = "resilienceai.demo";
+export function getDemoToken(): string | null {
+  try { return sessionStorage.getItem(DEMO_KEY); } catch { return null; }
+}
+export function setDemoToken(v: string | null) {
+  try { if (v) sessionStorage.setItem(DEMO_KEY, v); else sessionStorage.removeItem(DEMO_KEY); } catch { /* private mode */ }
+  window.dispatchEvent(new Event("resilienceai-session"));
 }
 
 let config: AuthConfig | null = null;

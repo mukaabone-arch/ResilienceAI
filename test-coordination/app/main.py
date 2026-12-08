@@ -60,8 +60,58 @@ async def integrity_error(_: Request, exc: IntegrityError):
                                                   "details": [str(exc.orig).splitlines()[0]]})
 
 
+# ---- Demo super-user sign-in (AUTH_MODE=dev with DEMO_USERNAME and DEMO_PASSWORD set) ----
+# A gate in front of "Choose who to act as" for customer demos. It is not a security boundary: AUTH_MODE=dev still
+# trusts the tenant and subject headers. Real deployments use each organisation's single sign-on (AUTH_MODE=oidc).
+class _DemoSignIn(BaseModel):
+    username: str = Field(max_length=200)
+    password: str = Field(max_length=500)
+
+
+_demo_failures: dict[str, list[float]] = {}
+DEMO_MAX_FAILURES, DEMO_WINDOW_SECONDS = 5, 300
+
+
+def _demo_token() -> str:
+    import hashlib
+    import hmac
+
+    from . import config
+    s = config.settings
+    return hmac.new(s.demo_password.encode(), f"demo-signin:{s.demo_username}".encode(), hashlib.sha256).hexdigest()
+
+
+def _demo_token_ok(request: Request) -> bool:
+    import hmac
+    return hmac.compare_digest(request.headers.get("x-demo-token", ""), _demo_token())
+
+
+@app.post("/api/v1/dev/demo-sign-in", tags=["dev"], summary="Demo only: super-user sign-in before choosing who to act as")
+def demo_sign_in(body: _DemoSignIn, request: Request):
+    import hmac
+    import time
+
+    from . import config
+    s = config.settings
+    if not s.demo_signin_on:
+        return JSONResponse(status_code=404, content={"error": "Not found", "details": []})
+    who, now_ = _client(request) or "?", time.monotonic()
+    recent = [t for t in _demo_failures.get(who, []) if now_ - t < DEMO_WINDOW_SECONDS]
+    if len(recent) >= DEMO_MAX_FAILURES:
+        _demo_failures[who] = recent
+        return JSONResponse(status_code=429, content={"error": "Too many attempts. Try again in a few minutes.",
+                                                      "details": []})
+    ok_user = hmac.compare_digest(body.username.strip().lower().encode(), s.demo_username.strip().lower().encode())
+    ok_pass = hmac.compare_digest(body.password.encode(), s.demo_password.encode())
+    if not (ok_user and ok_pass):
+        _demo_failures[who] = recent + [now_]
+        return JSONResponse(status_code=401, content={"error": "The user name or password is wrong.", "details": []})
+    _demo_failures.pop(who, None)
+    return {"token": _demo_token(), "display_name": "Super user"}
+
+
 @app.get("/api/v1/dev/directory", tags=["dev"], summary="Dev only: tenants and users for the sign-in switcher")
-def dev_directory():
+def dev_directory(request: Request):
     """Exists only with AUTH_MODE=dev. Lets the web app offer 'act as' without an IdP."""
     from sqlalchemy import text
 
@@ -69,6 +119,8 @@ def dev_directory():
     from .db import worker_engine
     if config.settings.auth_mode != "dev":
         return JSONResponse(status_code=404, content={"error": "Not found", "details": []})
+    if config.settings.demo_signin_on and not _demo_token_ok(request):
+        return JSONResponse(status_code=401, content={"error": "Sign in as the demo super user first", "details": ["demo_signin"]})
     with worker_engine().connect() as c:
         tenants = [dict(r) for r in c.execute(text("SELECT id, code, name FROM tenants ORDER BY code")).mappings()]
         users = [dict(r) for r in c.execute(text(
@@ -83,7 +135,10 @@ def auth_config():
     from . import site
     where = site.info(with_database=False)
     if s.auth_mode != "oidc":
-        return {"mode": "dev", "break_glass": s.break_glass_on and not where["read_only"], "site": where}
+        out = {"mode": "dev", "break_glass": s.break_glass_on and not where["read_only"], "site": where}
+        if s.demo_signin_on:
+            out["demo_signin"] = True
+        return out
     return {"mode": "oidc", "provider": "entra", "client_id": s.entra_client_id,
             "authority": f"{s.entra_authority_host.rstrip('/')}/{s.entra_tenant_id or 'organizations'}",
             "scopes": [s.entra_api_scope], "break_glass": s.break_glass_on and not where["read_only"], "site": where}

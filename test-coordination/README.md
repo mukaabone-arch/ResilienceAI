@@ -21,6 +21,13 @@ uvicorn app.main:app --reload         # OpenAPI docs at http://localhost:8000/do
 
 Dev authentication (`AUTH_MODE=dev`, the default) uses the headers `X-Tenant-Id: <printed by seed>` and `X-User-Subject: arjun.pm`. Seeded subjects: `arjun.pm` (programme manager), `meera.tm` (test manager), `vikram.owner`, `rahul.dba`, `farah.biz` (business owner), `rohan.risk`, `leela.cio`, `ext.vendor`, `audit.ia`, and others; see `scripts/seed.py`. **Production uses `AUTH_MODE=oidc`** (Microsoft Entra ID sign-in; setup in [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md#microsoft-entra-id-sign-in), admin commands in `scripts/entra.py`).
 
+**Demo super-user sign-in (optional, demos only).** Set `DEMO_USERNAME` and `DEMO_PASSWORD` before starting the API, and the web app shows a sign-in screen before "Choose who to act as". Choose a password of your own; don't commit it. It's off when either is unset, never offered with `AUTH_MODE=oidc`, and the API refuses to start in production with either set. It is a demo gate, not a security control: `AUTH_MODE=dev` still trusts the tenant and subject headers.
+
+```bash
+export DEMO_USERNAME=superuser DEMO_PASSWORD='choose-your-own'
+uvicorn app.main:app --reload
+```
+
 An existing database created before `scripts.migrate` existed needs `python -m scripts.migrate --baseline` once (or rerun `scripts.demo`). Deployment with Docker: [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md).
 
 ## Tests
