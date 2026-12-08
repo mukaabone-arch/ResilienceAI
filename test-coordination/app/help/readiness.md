@@ -23,6 +23,8 @@ Readiness conditions are what must be true before a test can go live, for exampl
 2. Check the preview. Columns such as Condition, Mandatory, Team, Owner and Reference are recognised automatically, and duplicates are skipped.
 3. Choose **Import**.
 
+This brings readiness conditions into one test. To load many tests and their activities at once, see [Import a programme from Excel](/help/import-programme).
+
 ## Lessons from earlier tests
 
 The **Lessons from earlier tests** panel suggests conditions based on findings from past tests. Choose **Add as readiness condition**, or **Not relevant** with a reason.

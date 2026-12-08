@@ -4,7 +4,7 @@ section: Planning a test
 order: 3
 roles: TestManager, DRProgrammeManager
 page: /tests
-keywords: activity, activities, task, step, sequence, dependency, dependencies, depends on, waits for, order, predecessor, owner, due, evidence required, runbook link
+keywords: bulk activities, import activities, activity, activities, task, step, sequence, dependency, dependencies, depends on, waits for, order, predecessor, owner, due, evidence required, runbook link
 summary: Break the test into activities with owners and due times, and set which must finish first.
 ---
 ## Add an activity
@@ -14,6 +14,8 @@ summary: Break the test into activities with owners and due times, and set which
 3. Fill in a **Code** (for example DB-01), **What needs doing**, the **Owner** and **Due (your local time)**.
 4. Set **Evidence required** to Yes if the owner must upload proof before it can close.
 5. Choose **Add activity**. The owner is notified.
+
+For a long runbook, list the steps in the **Activities** sheet of the programme workbook instead, with owners, due times and **Depends on**. Put the test's code in **Test ref** to add them to a test that is already registered. See [Import a programme from Excel](/help/import-programme).
 
 ## Dependencies
 

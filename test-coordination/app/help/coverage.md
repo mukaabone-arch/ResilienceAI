@@ -7,7 +7,7 @@ page: /coverage
 keywords: coverage, dashboard, overdue, never tested, due soon, planned, covered, compliance, regulator, business services, gap
 summary: See which business services are overdue, never tested, due soon, planned or covered.
 ---
-**Coverage** shows each business service against your testing frequency.
+**Coverage** shows each business service against your testing frequency. Applications added through [Import a programme from Excel](/help/import-programme) appear here as soon as they are imported.
 
 - **Overdue**: the last pass is older than the policy allows.
 - **Never tested**: no passing test on record.

@@ -18,7 +18,7 @@ ResilienceAI coordinates resilience tests (disaster recovery, failover, cyber an
 ## The menu
 
 - **My work**: everything waiting for you. The number beside it counts items that need attention.
-- **Tests**: every test you can see. Open one to work on it.
+- **Tests**: every test you can see. Open one to work on it. Programme and test managers can also choose **New test** or **Import from Excel** here.
 - **Calendar**: tests, clashes and blackout periods by month, in calendar or financial year.
 - **Reports**: programme status and closure reports.
 - **Command centre**: the whole programme at a glance (programme, risk, senior management and audit roles).
