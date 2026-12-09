@@ -22,7 +22,13 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
     cache: "no-store",
   });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: any = null;
+  try { data = text ? JSON.parse(text) : null; } catch {
+    // Not JSON: the API crashed, or isn't running behind the proxy. Say that, not "Unexpected token".
+    throw new ApiError(res.status, res.ok ? "The server sent a reply ResilienceAI couldn't read. Try again."
+      : res.status >= 500 ? `The ResilienceAI API hit an error (${res.status}). Check the window where the API runs for the reason.`
+      : `Request failed (${res.status})`, []);
+  }
   if (!res.ok) {
     throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`, data?.details ?? []);
   }

@@ -179,3 +179,23 @@ def test_import_sets_application_people(as_, prog):
     assert names[ev["test_manager_user_id"]] == "Vikram Rao"
     roles = {s["display_name"]: s["event_role"] for s in pm.get(f"/test-events/{ev['id']}/stakeholders", expect=200).json()}
     assert roles.get("Farah Khan") == "Business owner" and roles.get("Rahul Das") == "Technical lead"
+
+
+def test_unmigrated_database_says_what_to_do(as_, monkeypatch):
+    """A column missing because migrations weren't run gives a plain instruction, not a crash page."""
+    from app import main
+    from app.services import handover
+
+    def boom(*_a, **_k):
+        raise AttributeError("left_at")
+    monkeypatch.setattr(handover, "people", boom)
+    monkeypatch.setattr(main, "_pending_migrations", lambda: ["019_application_owners_and_leavers.sql"])
+    from fastapi.testclient import TestClient
+    pm = as_("arjun.pm")
+    cl = TestClient(main.app, raise_server_exceptions=False)     # see the reply a browser would get
+    r = cl.get("/api/v1/people", headers=pm.h)
+    assert r.status_code == 503 and "python -m scripts.migrate" in r.json()["error"]
+    assert cl.get("/ready").json()["pending"] == ["019_application_owners_and_leavers.sql"]
+    monkeypatch.setattr(main, "_pending_migrations", lambda: [])
+    r = cl.get("/api/v1/people", headers=pm.h)
+    assert r.status_code == 500 and r.json()["error"].startswith("The server hit an unexpected error")

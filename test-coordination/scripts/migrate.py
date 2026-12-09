@@ -31,6 +31,15 @@ def _sum(p: pathlib.Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+def pending(conn) -> list[str]:
+    """Migrations not yet applied to this database (read-only; [] when there is no history table yet)."""
+    from sqlalchemy import text
+    if not conn.execute(text("SELECT to_regclass('public.schema_migrations') IS NOT NULL")).scalar():
+        return []
+    applied = {r[0] for r in conn.execute(text("SELECT version FROM schema_migrations"))}
+    return [f.name for f in files() if f.stem not in applied]
+
+
 def apply(conn, *, baseline: bool = False, out=print) -> list[str]:
     """Apply pending migrations on a SQLAlchemy connection owned by the schema owner."""
     raw = conn.connection.driver_connection        # raw driver: '%' in PL/pgSQL isn't a bind marker
