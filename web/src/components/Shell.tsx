@@ -13,13 +13,14 @@ import { MeContext } from "@/lib/me";
 import { getSession, Session, setSession } from "@/lib/session";
 
 export function BrandMark({ className = "brand-mark" }: { className?: string }) {
-  // Two posts and a crossbar: a gate, the platform's central idea.
+  // Two posts and a crossbar: a gate, the platform's central idea. Set on a tile so it reads on any dark background.
   return (
-    <svg className={className} viewBox="0 0 26 26" aria-hidden="true">
-      <rect x="3" y="3" width="4" height="20" rx="1" fill="#fff" />
-      <rect x="19" y="3" width="4" height="20" rx="1" fill="#fff" />
-      <rect x="7" y="9" width="12" height="3" fill="#7fc2a0" />
-      <rect x="7" y="15" width="12" height="3" fill="#7fc2a0" opacity="0.55" />
+    <svg className={className} viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="9" fill="#17594a" stroke="#7fc2a0" strokeOpacity="0.55" strokeWidth="1.5" />
+      <rect x="9" y="8" width="5.5" height="24" rx="1.5" fill="#fff" />
+      <rect x="25.5" y="8" width="5.5" height="24" rx="1.5" fill="#fff" />
+      <rect x="14.5" y="14" width="11" height="4.5" fill="#d4f7e4" />
+      <rect x="14.5" y="21.5" width="11" height="4.5" fill="#d4f7e4" opacity="0.7" />
     </svg>
   );
 }
@@ -234,7 +235,7 @@ function Shell({ children, sso = false, breakGlass }: { children: ReactNode; sso
 function SignInSide({ footnote }: { footnote: string }) {
   return (
     <section className="signin-side">
-      <div className="brand"><BrandMark /><span className="brand-name">ResilienceAI</span></div>
+      <div className="brand brand-lg"><BrandMark /><span className="brand-name">ResilienceAI</span></div>
       <div>
         <h1>Every resilience test, one place to coordinate it.</h1>
         <p>Plan the annual programme, mobilise the people, hold the go decision to its readiness conditions,
