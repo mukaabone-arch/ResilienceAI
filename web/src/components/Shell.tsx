@@ -13,14 +13,15 @@ import { MeContext } from "@/lib/me";
 import { getSession, Session, setSession } from "@/lib/session";
 
 export function BrandMark({ className = "brand-mark" }: { className?: string }) {
-  // Two posts and a crossbar: a gate, the platform's central idea. Set on a tile so it reads on any dark background.
+  // ResilienceAI mark: a ring with three linked points (green, violet, amber) on a dark tile.
   return (
     <svg className={className} viewBox="0 0 40 40" aria-hidden="true">
-      <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="9" fill="#17594a" stroke="#7fc2a0" strokeOpacity="0.55" strokeWidth="1.5" />
-      <rect x="9" y="8" width="5.5" height="24" rx="1.5" fill="#fff" />
-      <rect x="25.5" y="8" width="5.5" height="24" rx="1.5" fill="#fff" />
-      <rect x="14.5" y="14" width="11" height="4.5" fill="#d4f7e4" />
-      <rect x="14.5" y="21.5" width="11" height="4.5" fill="#d4f7e4" opacity="0.7" />
+      <rect x="1" y="1" width="38" height="38" rx="10" fill="#0b0a1a" stroke="#4b4494" strokeWidth="1.5" />
+      <circle cx="20" cy="20" r="12.5" fill="none" stroke="#a39af0" strokeWidth="2" />
+      <line x1="14.6" y1="25.4" x2="25.4" y2="14.6" stroke="#7a74c8" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="14.6" cy="25.4" r="2.7" fill="#7cc7a8" />
+      <circle cx="20" cy="20" r="3.5" fill="#7b75e6" />
+      <circle cx="25.4" cy="14.6" r="2.7" fill="#e0ae7a" />
     </svg>
   );
 }
