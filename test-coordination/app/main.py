@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, ProgrammingError
 
 from .api.routes import router
 from .config import check_production
@@ -18,7 +19,17 @@ _unsafe = check_production()
 if _unsafe:
     raise RuntimeError("Refusing to start in production: " + "; ".join(_unsafe))
 
+@asynccontextmanager
+async def _lifespan(_app):
+    waiting = _pending_migrations()
+    if waiting:
+        log.warning("DATABASE NOT UP TO DATE: %d migration(s) waiting (%s). Run: python -m scripts.migrate, "
+                    "then restart the API", len(waiting), ", ".join(waiting))
+    yield
+
+
 app = FastAPI(
+    lifespan=_lifespan,
     title="ResilienceAI — Test Coordination API",
     version="0.1.0",
     description=("Coordination-first MVP. Records and governs resilience tests; it never executes "
@@ -51,6 +62,50 @@ async def log_agent_calls(request: Request, call_next):
 @app.exception_handler(DomainError)
 async def domain_error(_: Request, exc: DomainError):
     return JSONResponse(status_code=exc.status_code, content={"error": exc.message, "details": exc.details})
+
+
+MIGRATE_HINT = "The database is behind this version of ResilienceAI. Run: python -m scripts.migrate, then restart the API"
+
+
+def _pending_migrations() -> list[str]:
+    try:
+        import sys
+        from pathlib import Path
+        root = str(Path(__file__).resolve().parents[1])
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        from scripts.migrate import pending
+
+        from .db import worker_engine
+        with worker_engine().connect() as c:
+            return pending(c)
+    except Exception as e:  # noqa: BLE001 - a check must never stop the API
+        log.debug("migration check skipped: %s", e)
+        return []
+
+
+@app.exception_handler(ProgrammingError)
+async def programming_error(_: Request, exc: ProgrammingError):
+    """A missing table or column almost always means migrations weren't run after an update: say so plainly."""
+    code = getattr(exc.orig, "sqlstate", None) or getattr(getattr(exc.orig, "diag", None), "sqlstate", None)
+    if code in ("42703", "42P01"):          # undefined column / undefined table
+        log.error("%s. %s", MIGRATE_HINT, str(exc.orig).splitlines()[0])
+        return JSONResponse(status_code=503, content={"error": MIGRATE_HINT, "details": _pending_migrations()})
+    log.exception("database error")
+    return JSONResponse(status_code=500, content={"error": "The server hit a database error. Check the API log.", "details": []})
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(_: Request, exc: Exception):
+    """Anything unhandled: a JSON reply the web app can show. Columns read from an un-migrated database surface as
+    AttributeError, so when migrations are waiting, say that instead."""
+    waiting = _pending_migrations()
+    if waiting:
+        log.error("%s. Waiting: %s. (%s: %s)", MIGRATE_HINT, ", ".join(waiting), type(exc).__name__, exc)
+        return JSONResponse(status_code=503, content={"error": MIGRATE_HINT, "details": waiting})
+    log.exception("unexpected error")
+    return JSONResponse(status_code=500, content={"error": "The server hit an unexpected error. Check the API log.",
+                                                  "details": []})
 
 
 @app.exception_handler(IntegrityError)
@@ -246,6 +301,9 @@ def ready():
     except Exception as e:  # noqa: BLE001 - report, don't crash the probe
         log.warning("not ready: %s", e)
         return JSONResponse(status_code=503, content={"status": "not ready", "reason": type(e).__name__})
+    waiting = _pending_migrations()
+    if waiting:
+        return JSONResponse(status_code=503, content={"status": "not ready", "reason": MIGRATE_HINT, "pending": waiting})
     from .services import storage
     try:
         st = storage.store()

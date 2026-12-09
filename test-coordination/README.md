@@ -28,6 +28,14 @@ export DEMO_USERNAME=superuser DEMO_PASSWORD='choose-your-own'
 uvicorn app.main:app --reload
 ```
 
+**After every `git pull`**, apply any new database changes before starting the API, then restart it:
+
+```bash
+python -m scripts.migrate             # safe to run any time; does nothing when the database is up to date
+```
+
+If you forget, the API warns at startup ("DATABASE NOT UP TO DATE"), `/ready` reports what's waiting, and screens show the command to run.
+
 An existing database created before `scripts.migrate` existed needs `python -m scripts.migrate --baseline` once (or rerun `scripts.demo`). Deployment with Docker: [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md).
 
 ## Tests
