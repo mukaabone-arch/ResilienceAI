@@ -180,7 +180,7 @@ function Shell({ children, sso = false, breakGlass }: { children: ReactNode; sso
       <aside className="rail">
         <Link href="/workspace" className="brand">
           <BrandMark />
-          <span className="brand-name">ResilienceAI<span className="brand-sub">Test coordination</span></span>
+          <span className="brand-name">ResilienceAI</span>
         </Link>
         <nav className="nav" aria-label="Main">
           {nav.map((n) => (

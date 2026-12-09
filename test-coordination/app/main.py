@@ -30,7 +30,7 @@ async def _lifespan(_app):
 
 app = FastAPI(
     lifespan=_lifespan,
-    title="ResilienceAI — Test Coordination API",
+    title="ResilienceAI API",
     version="0.1.0",
     description=("Coordination-first MVP. Records and governs resilience tests; it never executes "
                  "failover or infrastructure commands."),
