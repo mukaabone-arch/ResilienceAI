@@ -14,12 +14,12 @@ Test managers and programme managers can create tests.
 ## Steps
 
 1. Open **Tests** and choose **New test**.
-2. Under **What is being tested**, give a title (for example Core Banking DR Simulation), a category, a criticality and the business services in scope.
+2. Under **What is being tested**, give a **Test name** (for example Core Banking DR Simulation), optionally a template, a category, a criticality and the business services in scope.
 3. Under **When**, set the start and end of the window and the time zone. To repeat it, pick **Monthly**, **Quarterly**, **Every 6 months**, **Yearly** or **Weekly**. Otherwise leave **Does not repeat**.
 4. Optionally set recovery targets: RTO and RPO in minutes (for example 240 and 15).
 5. Under **Who is accountable**, choose the test manager and the owner.
 6. Check the **Schedule check** panel. It warns about clashes with other tests and blackout periods.
-7. Save. The test starts in **Draft**.
+7. Choose **Register test**. The test starts in **Draft**.
 
 ## Next
 
