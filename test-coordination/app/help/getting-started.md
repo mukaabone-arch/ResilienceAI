@@ -23,6 +23,8 @@ ResilienceAI coordinates resilience tests (disaster recovery, failover, cyber an
 - **Reports**: programme status and closure reports.
 - **Command centre**: the whole programme at a glance (programme, risk, senior management and audit roles).
 - **Coverage**: whether each business service has been tested often enough (programme roles).
+- **Applications**: who is accountable for each application (programme, test manager, risk and audit roles).
+- **People**: hand over responsibilities and mark leavers (programme managers and administrators).
 - **Governance**: execution mode, the autonomy policy and AI agents (CISO, model-risk committee and administrators).
 - **Help**: these articles and **Ask ResilienceAI**.
 

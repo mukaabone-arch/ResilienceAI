@@ -17,6 +17,8 @@ ResilienceAI uses your bank's Microsoft Entra ID for sign-in. Roles come from En
 
 Someone who signs in without being added sees a message to ask their administrator. Nothing is created automatically.
 
+When someone leaves, remove their app role in Entra and mark them as left on **People**, after handing over what they held. See [When someone leaves or changes role](/help/handover).
+
 ## The roles
 
 - Programme administrator

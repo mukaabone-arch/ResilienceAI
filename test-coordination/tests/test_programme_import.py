@@ -67,9 +67,9 @@ def test_preview_import_and_reimport(as_, prog):
               ["T2", "CD-01", "Fail over cards switch", "", "", "", None, "2027-07-11 01:00", "", "", "", ""]])
     p = send(pm, prog, data)
     assert p["problems"] == 0, p
-    assert p["counts"] == {"applications": {"add": 2, "skip": 1, "error": 0},
-                           "tests": {"add": 2, "skip": 0, "error": 0},
-                           "activities": {"add": 4, "skip": 0, "error": 0}}
+    assert p["counts"] == {"applications": {"add": 2, "update": 0, "skip": 1, "error": 0},
+                           "tests": {"add": 2, "update": 0, "skip": 0, "error": 0},
+                           "activities": {"add": 4, "update": 0, "skip": 0, "error": 0}}
     t2 = p["tests"][1]
     assert t2["end"].startswith("2027-07-11T03:00") and t2["manager"] == "Vikram Rao"
     tr3 = p["activities"][2]
@@ -78,7 +78,8 @@ def test_preview_import_and_reimport(as_, prog):
     assert not any(t["title"] == f"Treasury DR {tag}" for t in pm.get(f"/test-events?q={tag}", expect=200).json())
 
     out = send(pm, prog, data, path="/programme-import", expect=201)
-    assert out["added"] == {"applications": 2, "tests": 2, "activities": 4} and len(out["tests"]) == 2
+    assert out["added"] == {"applications": 2, "tests": 2, "activities": 4, "applications_updated": 0}
+    assert len(out["tests"]) == 2
     evs = {e["title"]: e for e in pm.get(f"/test-events?q={tag}", expect=200).json()}
     t1 = evs[f"Treasury DR {tag}"]
     acts = {x["activity_code"]: x for x in pm.get(f"/test-events/{t1['id']}/activities", expect=200).json()}

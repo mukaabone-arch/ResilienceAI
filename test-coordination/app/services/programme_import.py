@@ -55,6 +55,9 @@ COLUMNS = {
         "code": ["code", "applicationcode", "appcode", "servicecode", "appid", "applicationid"],
         "name": ["name", "applicationname", "appname", "servicename", "application", "service"],
         "criticality": ["criticality", "tier", "criticalitytier"],
+        "test_manager": ["testmanager", "testmanageremail", "manager", "applicationtestmanager"],
+        "business_owner": ["businessowner", "businessowneremail", "owner", "applicationowner"],
+        "technical_lead": ["technicallead", "techlead", "technicalleademail", "technicalowner", "techowner"],
     },
     "tests": {
         "ref": ["testref", "ref", "testid", "testcode", "reference", "id"],
@@ -210,7 +213,8 @@ def _read(filename: str, data: bytes) -> dict[str, dict]:
 # ---------------------------------------------------------------------------
 def _people(ctx: Ctx):
     u = t("users")
-    users = list(ctx.conn.execute(select(u.c.id, u.c.display_name, u.c.email).where(u.c.is_active)))
+    users = list(ctx.conn.execute(select(u.c.id, u.c.display_name, u.c.email, u.c.roles, u.c.is_external)
+                                  .where(and_(u.c.is_active, u.c.left_at.is_(None)))))
     by_email = {(r.email or "").lower(): r for r in users if r.email}
     by_name: dict[str, list] = {}
     for r in users:
@@ -228,6 +232,7 @@ def _people(ctx: Ctx):
         if len(match) > 1:
             return None, f"More than one person called '{text}'; use their email"
         return None, f"No active person '{text}'"
+    find.by_id = {r.id: r for r in users}  # type: ignore[attr-defined]
     return find
 
 
@@ -241,7 +246,11 @@ def _plan(ctx: Ctx, programme_id: UUID, filename: str, data: bytes) -> dict:
     sheets = _read(filename, data)
     find_person = _people(ctx)
     bs, e, a, s = t("business_services"), t("test_events"), t("test_activities"), t("test_stakeholders")
-    services = {r.code.lower(): r for r in ctx.conn.execute(select(bs.c.id, bs.c.code, bs.c.name, bs.c.criticality))}
+    services = {r.code.lower(): r for r in ctx.conn.execute(select(
+        bs.c.id, bs.c.code, bs.c.name, bs.c.criticality, bs.c.test_manager_user_id, bs.c.business_owner_user_id,
+        bs.c.technical_lead_user_id))}
+    by_id = find_person.by_id  # type: ignore[attr-defined]
+    app_manager: dict[str, Any] = {c: by_id.get(r.test_manager_user_id) for c, r in services.items()}
     can_add_apps = ctx.me.has(Role.PROGRAMME_MANAGER) or ctx.me.has(Role.ADMIN)
 
     def cell(sheet: dict, r: list, f: str) -> Any:
@@ -270,10 +279,36 @@ def _plan(ctx: Ctx, programme_id: UUID, filename: str, data: bytes) -> dict:
             if crit is None:
                 problems.append(f"Criticality '{crit_text}' isn't one of {', '.join(CRITICALITIES)}")
             existing = services.get(code.lower()) if code else None
+            named: dict[str, Any] = {}
+            for f, col, label in (("test_manager", "test_manager_user_id", "Test manager"),
+                                  ("business_owner", "business_owner_user_id", "Business owner"),
+                                  ("technical_lead", "technical_lead_user_id", "Technical lead")):
+                who_text = _text(cell(sh, r, f))
+                if not who_text:
+                    continue
+                person, why = find_person(who_text)
+                if why:
+                    problems.append(f"{label}: {why}")
+                elif f == "test_manager" and not ({"TestManager", "DRProgrammeManager"} & set(person.roles or [])):
+                    problems.append(f"Test manager: {person.display_name} isn't a test manager or DR programme manager")
+                elif f != "technical_lead" and person.is_external:
+                    problems.append(f"{label}: {person.display_name} is external")
+                else:
+                    named[col] = person
             if code and code.lower() in seen:
                 action, notes = "skip", ["Repeated earlier in the sheet"]
             elif existing:
-                action, notes = "skip", ["Already registered"]
+                changed = {c: p for c, p in named.items() if getattr(existing, c) != p.id}
+                if changed and not problems:
+                    action = "update"
+                    labels = {"test_manager_user_id": "Test manager", "business_owner_user_id": "Business owner",
+                              "technical_lead_user_id": "Technical lead"}
+                    notes = [f"{labels[c]} set to {p.display_name}" for c, p in changed.items()]
+                    named = changed
+                    if not can_add_apps:
+                        problems.append("Only a DR programme manager or administrator changes an application's people")
+                else:
+                    action, notes = "skip", ["Already registered"]
                 if crit and crit_text and crit != existing.criticality:
                     notes.append(f"Registered as {existing.criticality}; criticality not changed")
             elif not problems and not can_add_apps:
@@ -284,8 +319,15 @@ def _plan(ctx: Ctx, programme_id: UUID, filename: str, data: bytes) -> dict:
                 action = "error"
             elif action == "add":
                 new_codes.add(code.lower())
+            if action in ("add", "update") and "test_manager_user_id" in named:
+                app_manager[code.lower()] = named["test_manager_user_id"]
             apps.append({"line": n, "code": code, "name": name or (existing.name if existing else ""),
-                         "criticality": crit or "Medium", "action": action, "notes": notes, "problems": problems})
+                         "criticality": crit or "Medium", "action": action, "notes": notes, "problems": problems,
+                         "service_id": existing.id if existing else None,
+                         "test_manager": named["test_manager_user_id"].display_name if "test_manager_user_id" in named else None,
+                         "business_owner": named["business_owner_user_id"].display_name if "business_owner_user_id" in named else None,
+                         "technical_lead": named["technical_lead_user_id"].display_name if "technical_lead_user_id" in named else None,
+                         "people": {c: p.id for c, p in named.items()}})
 
     # ---- Tests
     tests: list[dict] = []
@@ -368,6 +410,17 @@ def _plan(ctx: Ctx, programme_id: UUID, filename: str, data: bytes) -> dict:
             manager, why = find_person(manager_text)
             if why:
                 problems.append(f"Test manager: {why}")
+            elif manager and not ({"TestManager", "DRProgrammeManager"} & set(manager.roles or [])):
+                problems.append(f"Test manager: {manager.display_name} isn't a test manager or DR programme manager")
+            if not manager_text and app_codes:
+                crit_of = {c.lower(): (services[c.lower()].criticality if c.lower() in services else
+                                       next((x["criticality"] for x in apps if x["code"].lower() == c.lower()), "Low"))
+                           for c in app_codes}
+                for c in sorted(app_codes, key=lambda c: CRITICALITIES.index(crit_of[c.lower()])):
+                    if app_manager.get(c.lower()):
+                        manager = app_manager[c.lower()]
+                        notes.append(f"Test manager {manager.display_name} comes from application {c}")
+                        break
             dup = existing_tests.get((title.lower(), start)) if title and start else None
             if dup and not problems:
                 action, notes = "skip", [f"Already registered as {dup.event_code}"]
@@ -526,7 +579,7 @@ def _plan(ctx: Ctx, programme_id: UUID, filename: str, data: bytes) -> dict:
                     x["notes"].append(f"{x['owner']} will be invited to the test as {OWNER_ROLE.lower()}")
 
     def counts(rows: list[dict]) -> dict:
-        return {k: sum(1 for x in rows if x["action"] == k) for k in ("add", "skip", "error")}
+        return {k: sum(1 for x in rows if x["action"] == k) for k in ("add", "update", "skip", "error")}
     c = {"applications": counts(apps), "tests": counts(tests), "activities": counts(acts)}
     return {"filename": filename, "sha256": hashlib.sha256(data).hexdigest(),
             "programme": {"id": prog["id"], "name": prog["name"]},
@@ -534,7 +587,7 @@ def _plan(ctx: Ctx, programme_id: UUID, filename: str, data: bytes) -> dict:
                        for k, v in sheets.items()},
             "applications": apps, "tests": tests, "activities": acts, "counts": c,
             "problems": sum(x["error"] for x in c.values()),
-            "changes": sum(x["add"] for x in c.values())}
+            "changes": sum(x["add"] + x["update"] for x in c.values())}
 
 
 def preview(ctx: Ctx, programme_id: UUID, filename: str, data: bytes) -> dict:
@@ -543,7 +596,7 @@ def preview(ctx: Ctx, programme_id: UUID, filename: str, data: bytes) -> dict:
 
 def _public(plan: dict) -> dict:
     """Drop internal keys from the rows."""
-    hide = {"manager_id", "owner_id", "key", "existing_id"}
+    hide = {"manager_id", "owner_id", "key", "existing_id", "service_id", "people"}
     out = dict(plan)
     for k in ("applications", "tests", "activities"):
         out[k] = [{f: v for f, v in x.items() if f not in hide} for x in plan[k]]
@@ -563,11 +616,15 @@ def import_programme(ctx: Ctx, programme_id: UUID, filename: str, data: bytes) -
         raise Unprocessable("Everything in this file is already in ResilienceAI; nothing to import")
     bs = t("business_services")
     service_ids = {r.code.lower(): r.id for r in ctx.conn.execute(select(bs.c.id, bs.c.code))}
+    from . import applications
     for x in plan["applications"]:
+        if x["action"] == "update":
+            applications.update_application(ctx, x["service_id"], dict(x["people"]))
+            continue
         if x["action"] != "add":
             continue
         new = dict(ctx.conn.execute(insert(bs).values(tenant_id=ctx.me.tenant_id, code=x["code"], name=x["name"],
-                                                      criticality=x["criticality"]).returning(bs)).mappings().one())
+                                                      criticality=x["criticality"], **x["people"]).returning(bs)).mappings().one())
         service_ids[x["code"].lower()] = new["id"]
         audit.record(ctx, "business_service.created", "BusinessService", new["id"],
                      new={"code": new["code"], "name": new["name"], "criticality": new["criticality"], "source": filename})
@@ -625,6 +682,7 @@ def import_programme(ctx: Ctx, programme_id: UUID, filename: str, data: bytes) -
             f"{filename} by {ctx.me.display_name}")
 
     summary = {k: v["add"] for k, v in plan["counts"].items()}
+    summary["applications_updated"] = plan["counts"]["applications"]["update"]
     audit.record(ctx, "programme.imported", "Programme", programme_id,
                  new={"file": filename, "sha256": plan["sha256"], "added": summary,
                       "skipped": {k: v["skip"] for k, v in plan["counts"].items()}, "tests": created_tests})
@@ -662,7 +720,8 @@ def template_xlsx() -> bytes:
         ("ResilienceAI programme workbook", Font(name="Arial", bold=True, size=14, color="15133A")),
         ("Load your applications, the year's tests and each test's activities in one upload.", body_font),
         ("", body_font),
-        ("Applications: one row per application. Codes already registered are skipped.", body_font),
+        ("Applications: one row per application. Test manager, Business owner and Technical lead are optional; new tests", body_font),
+        ("for the application use its test manager and invite the other two. For a registered code, only those people change.", body_font),
         ("Tests: one row per test. Test ref is your own short key (for example T-001) that the Activities sheet uses.", body_font),
         ("Activities: one row per step. Depends on lists activity codes of the same test, separated by commas.", body_font),
         ("", body_font),
@@ -680,9 +739,10 @@ def template_xlsx() -> bytes:
     ws.column_dimensions["A"].width = 120
 
     apps = wb.create_sheet("Applications")
-    sheet(apps, [("Code", 14), ("Name", 36), ("Criticality", 14)],
-          [["CBS", "Core Banking", "Critical"], ["UPI", "UPI Payments Switch", "Critical"],
-           ["NETB", "Internet Banking", "High"]])
+    sheet(apps, [("Code", 14), ("Name", 36), ("Criticality", 14), ("Test manager", 26), ("Business owner", 26),
+                 ("Technical lead", 26)],
+          [["CBS", "Core Banking", "Critical", "", "", ""], ["UPI", "UPI Payments Switch", "Critical", "", "", ""],
+           ["NETB", "Internet Banking", "High", "", "", ""]])
     tests = wb.create_sheet("Tests")
     sheet(tests, [("Test ref", 10), ("Title", 38), ("Category", 16), ("Criticality", 12), ("Applications", 18),
                   ("Start", 18), ("End", 18), ("Duration (hours)", 12), ("Time zone", 16), ("Test manager", 26),

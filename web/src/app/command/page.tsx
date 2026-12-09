@@ -17,6 +17,7 @@ export default function Command() {
   const exceptions = [
     ...p.at_risk.map((e: any) => ({ ...e, why: `${e.unmet_mandatory} mandatory readiness condition${e.unmet_mandatory > 1 ? "s" : ""} unmet` })),
     ...p.delayed.map((e: any) => ({ ...e, why: `Past its planned start and still ${e.lifecycle_status.toLowerCase()}` })),
+    ...(p.people_left?.tests ?? []).map((e: any) => ({ ...e, why: `${e.people.join(" and ")} has left. Hand over on People`, tab: "" })),
   ];
 
   return (
@@ -49,7 +50,7 @@ export default function Command() {
               <ul className="rows">{exceptions.map((e: any, i: number) => (
                 <li key={e.id + i}>
                   <div className="grow">
-                    <Link href={`/tests/${e.id}?tab=readiness`} style={{ fontWeight: 600 }}>{e.title}</Link>
+                    <Link href={e.tab === "" ? `/tests/${e.id}` : `/tests/${e.id}?tab=readiness`} style={{ fontWeight: 600 }}>{e.title}</Link>
                     <div className="small" style={{ color: "var(--blocked)" }}>{e.why}</div>
                   </div>
                   <span className="code">{e.event_code}</span>

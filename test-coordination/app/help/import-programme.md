@@ -14,7 +14,7 @@ Use this when you have many applications to test, or your programme already live
 1. Open **Tests** and choose **Import from Excel**.
 2. Choose **Download the template**. It has a Read me sheet and three sheets to fill in: **Applications**, **Tests** and **Activities**. You can leave out any sheet you don't need.
 3. Fill in the workbook and delete the example rows.
-   - **Applications**: Code, Name and Criticality, one row per application.
+   - **Applications**: Code, Name and Criticality, one row per application. Optional **Test manager**, **Business owner** and **Technical lead** columns name the people new tests use; for an application already registered, only those people change.
    - **Tests**: one row per test. **Test ref** is your own short key, for example T-001. Give a Start and either an End or a Duration (hours). List the applications in scope by code, separated by commas.
    - **Activities**: one row per step. **Test ref** ties the step to its test. **Due (hours after start)** sets the due time from the test's start. **Depends on** lists activity codes of the same test that must finish first.
 4. Choose the **Programme**, pick your file and choose **Check the file**. Nothing is saved yet.
@@ -25,6 +25,7 @@ Use this when you have many applications to test, or your programme already live
 ## Good to know
 
 - Owners and test managers are matched by email, or by full name when it is unique.
+- A test with no **Test manager** takes the test manager of its most critical application.
 - Times without a time zone are in the test's **Time zone** column, for example Asia/Kolkata.
 - Uploading the same file again is safe: applications with the same code, tests with the same title and start, and activities with the same code are skipped.
 - To add steps to a test that is already registered, put its code (for example BANK-DR-2027-004) in the Test ref column of the Activities sheet.
