@@ -4,7 +4,7 @@ import "./globals.css";
 import { AppFrame } from "@/components/Shell";
 
 export const metadata: Metadata = {
-  title: "ResilienceAI — Test coordination",
+  title: "ResilienceAI",
   description: "Plan, coordinate and govern resilience tests.",
 };
 
