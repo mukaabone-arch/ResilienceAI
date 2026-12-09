@@ -17,7 +17,7 @@ Test managers and programme managers can create tests.
 2. Under **What is being tested**, give a **Test name** (for example Core Banking DR Simulation), optionally a template, a category, a criticality and the business services in scope.
 3. Under **When**, set the start and end of the window and the time zone. To repeat it, pick **Monthly**, **Quarterly**, **Every 6 months**, **Yearly** or **Weekly**. Otherwise leave **Does not repeat**.
 4. Optionally set recovery targets: RTO and RPO in minutes (for example 240 and 15).
-5. Under **Who is accountable**, choose the test manager and the owner.
+5. Under **Who is accountable**, choose the test manager and the owner. Leave the test manager on **The application's test manager** to use the one named on the application; its business owner and technical lead are invited too. See [Name who is accountable for each application](/help/applications).
 6. Check the **Schedule check** panel. It warns about clashes with other tests and blackout periods.
 7. Choose **Register test**. The test starts in **Draft**.
 

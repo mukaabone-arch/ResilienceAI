@@ -17,6 +17,8 @@ from app.services import help as helpsvc
 QUESTIONS = [
     ("How do I import my existing checklist from Excel?", "readiness"),
     ("How do I upload tests for 100 applications from Excel?", "import-programme"),
+    ("What happens if a test manager leaves the bank?", "handover"),
+    ("Who is the business owner of an application?", "applications"),
     ("who can approve the go decision", "go-decision"),
     ("Can a test manager approve their own test?", "go-decision"),
     ("How do I give someone access through Entra?", "grant-access"),

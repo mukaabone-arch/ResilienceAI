@@ -88,6 +88,24 @@ function EventWorkspace() {
     run(() => api("POST", `/test-events/${id}/transitions`, { action, reason, expected_version: ev.version }), DONE[action] ?? "Updated");
   }
 
+  const canChangeManager = ev.can_manage && !["Closed", "Cancelled"].includes(ev.lifecycle_status);
+  async function changeManager() {
+    const list: any[] = await api("GET", "/users");
+    const managers = list.filter((u) => !u.is_external && !u.is_agent && u.id !== ev.test_manager_user_id
+      && u.roles?.some((r: string) => ["TestManager", "DRProgrammeManager"].includes(r)));
+    const v = await ask({
+      title: "Change test manager",
+      description: "The new test manager is told and becomes accountable for running this test. The change is recorded on the timeline.",
+      confirm: "Change test manager",
+      fields: [
+        { name: "who", label: "New test manager", kind: "select", required: true,
+          options: [{ value: "", label: "Choose a person" }, ...managers.map((u) => ({ value: u.id, label: u.display_name }))] },
+        { name: "reason", label: "Reason", kind: "textarea", required: true, initial: ev.people_left?.length ? "Previous test manager has left" : "" },
+      ] });
+    if (!v) return;
+    run(() => api("PATCH", `/test-events/${id}`, { expected_version: ev.version, test_manager_user_id: v.who,
+      manager_change_reason: v.reason }), "Test manager changed. They've been told.");
+  }
   const canReschedule = ev.can_manage && ["Draft", "Planned", "Mobilising", "Readiness", "Ready"].includes(ev.lifecycle_status);
   async function reschedule() {
     const v = await ask({
@@ -125,6 +143,7 @@ function EventWorkspace() {
             <h1>{ev.title}</h1>
           </div>
           <div className="btn-row" style={{ alignItems: "flex-start" }}>
+            {canChangeManager && <button className="btn quiet" disabled={busy} onClick={changeManager}>Change test manager</button>}
             {canReschedule && <button className="btn quiet" disabled={busy} onClick={reschedule}>Reschedule</button>}
             {backward.map((a) => (
               <button key={a} className={`btn ${ACTIONS[a].danger ? "danger" : ""}`} disabled={busy} onClick={() => act(a)}>{ACTIONS[a].label}</button>
@@ -135,6 +154,13 @@ function EventWorkspace() {
             ))}
           </div>
         </div>
+        {ev.people_left?.length > 0 && (
+          <div className="notice error" role="alert" style={{ marginTop: 12 }}>
+            {ev.people_left.map((p: any) => `${p.role} ${p.name}`).join(" and ")} has left the organisation.
+            {ev.people_left.some((p: any) => p.role === "Test manager") && canChangeManager ? " Choose a new test manager here." : ""}
+            {isPM ? " Hand over everything they held on People." : " Ask a DR programme manager to hand over what they held."}
+          </div>
+        )}
         {forward.some((a) => blockedWhy[a]) && (
           <p className="xs muted" style={{ textAlign: "right", marginTop: 6 }}>{forward.map((a) => blockedWhy[a]).filter(Boolean)[0]}</p>
         )}

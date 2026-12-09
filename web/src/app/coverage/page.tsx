@@ -81,7 +81,9 @@ export default function Coverage() {
             <thead><tr><th>Service</th><th>Status</th><th>Due</th><th>Last test</th><th>Next planned</th><th>Open actions</th></tr></thead>
             <tbody>{rows.map((r: any) => (
               <tr key={r.service_id}>
-                <td>{r.name}<div className="sub">{r.criticality}{r.frequency_months ? `, every ${r.frequency_months} months` : ""}</div></td>
+                <td>{r.name}<div className="sub">{r.criticality}{r.frequency_months ? `, every ${r.frequency_months} months` : ""}</div>
+                  <div className="sub">{r.test_manager ? <>Test manager {r.test_manager.name}{r.test_manager.left && <strong className="overdue"> (left)</strong>}</>
+                    : "No test manager named"}</div></td>
                 <td><span className={`cov-status ${TONE[r.status]}`}>{r.status}</span></td>
                 <td className="small">{due(r)}</td>
                 <td className="small">{r.last_test ? <>

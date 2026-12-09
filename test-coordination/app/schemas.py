@@ -65,6 +65,7 @@ class EventPatch(Model):
     business_impact: Optional[str] = None
     criticality: Optional[Crit] = None
     test_manager_user_id: Optional[UUID] = None
+    manager_change_reason: Optional[str] = Field(default=None, max_length=500)
     planned_start_at: Optional[AwareDatetime] = None
     planned_end_at: Optional[AwareDatetime] = None
     timezone: Optional[str] = None
@@ -411,3 +412,40 @@ class HelpAskIn(Model):
 
 class HelpFeedbackIn(Model):
     helpful: bool
+
+
+class ApplicationIn(Model):
+    code: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=200)
+    criticality: Crit = "Medium"
+    test_manager_user_id: Optional[UUID] = None
+    business_owner_user_id: Optional[UUID] = None
+    technical_lead_user_id: Optional[UUID] = None
+
+
+class ApplicationPatch(Model):
+    name: Optional[str] = Field(default=None, max_length=200)
+    criticality: Optional[Crit] = None
+    test_manager_user_id: Optional[UUID] = None
+    business_owner_user_id: Optional[UUID] = None
+    technical_lead_user_id: Optional[UUID] = None
+
+
+class HandoverItem(Model):
+    kind: str = Field(max_length=60)
+    id: UUID
+    to: UUID
+
+
+class HandoverIn(Model):
+    reason: str = Field(min_length=1, max_length=500)
+    assignments: list[HandoverItem] = Field(min_length=1, max_length=5000)
+
+
+class LeftIn(Model):
+    reason: str = Field(min_length=1, max_length=500)
+    left_on: Optional[AwareDatetime] = None
+
+
+class ReasonIn(Model):
+    reason: str = Field(min_length=1, max_length=500)

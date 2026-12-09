@@ -11,13 +11,14 @@ import { fmtDateTime } from "@/lib/format";
  * Load a whole programme from one Excel workbook: applications, tests and each test's activities.
  * Check the file first (nothing changes), then import. Nothing is imported while any row has a problem.
  */
-type Outcome = { action: "add" | "skip" | "error"; notes: string[]; problems: string[]; line: number };
-type AppRow = Outcome & { code: string; name: string; criticality: string };
+type Outcome = { action: "add" | "update" | "skip" | "error"; notes: string[]; problems: string[]; line: number };
+type AppRow = Outcome & { code: string; name: string; criticality: string; test_manager?: string; business_owner?: string;
+  technical_lead?: string };
 type TestRow = Outcome & { ref: string; title: string; category?: string; criticality?: string; start?: string; end?: string;
   timezone: string; applications: string[]; manager?: string; event_code?: string };
 type ActRow = Outcome & { test: string; code: string; title: string; owner?: string; priority: string; due?: string;
   depends_on: string[] };
-type Counts = { add: number; skip: number; error: number };
+type Counts = { add: number; update: number; skip: number; error: number };
 type Preview = { filename: string; programme: { id: string; name: string };
   sheets: Record<string, { sheet: string; header_row: number; ignored_columns: string[] }>;
   applications: AppRow[]; tests: TestRow[]; activities: ActRow[];
@@ -30,7 +31,7 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number]["key"];
 const SHOW = 300;
-const OUTCOME = { add: "Add", skip: "Skip", error: "Problem" };
+const OUTCOME = { add: "Add", update: "Update", skip: "Skip", error: "Problem" };
 
 function plural(n: number, one: string, many: string) { return `${n.toLocaleString("en-IN")} ${n === 1 ? one : many}`; }
 
@@ -154,7 +155,7 @@ export default function ImportProgramme() {
             ) : preview.changes === 0 ? (
               <div className="notice ok">Everything in this file is already in ResilienceAI. There&apos;s nothing to import.</div>
             ) : (
-              <div className="notice ok">The file is ready to import. Rows marked Skip are already in ResilienceAI.</div>
+              <div className="notice ok">The file is ready to import. Rows marked Skip are already in ResilienceAI; Update changes an application&apos;s people.</div>
             )}
             <div className="pi-counts">
               {KINDS.map((k) => (
@@ -162,6 +163,7 @@ export default function ImportProgramme() {
                   <span className="pi-count-label">{k.label}</span>
                   <span className="pi-count-num">{c[k.key].add.toLocaleString("en-IN")}<span> to add</span></span>
                   <span className="pi-count-sub">
+                    {c[k.key].update ? `${c[k.key].update} updated, ` : ""}
                     {c[k.key].skip ? `${c[k.key].skip.toLocaleString("en-IN")} already there` : "None already there"}
                     {c[k.key].error ? <strong className="overdue">{`, ${c[k.key].error} with problems`}</strong> : null}
                   </span>
@@ -181,7 +183,7 @@ export default function ImportProgramme() {
               <div className="ci-table pi-table">
                 <table className="table">
                   <thead>{kind === "applications"
-                    ? <tr><th>Row</th><th>Code</th><th>Name</th><th>Criticality</th><th>Outcome</th></tr>
+                    ? <tr><th>Row</th><th>Code</th><th>Name</th><th>Criticality</th><th>People</th><th>Outcome</th></tr>
                     : kind === "tests"
                       ? <tr><th>Row</th><th>Test</th><th>Window</th><th>Applications</th><th>Test manager</th><th>Outcome</th></tr>
                       : <tr><th>Row</th><th>Test</th><th>Activity</th><th>Owner</th><th>Due</th><th>Depends on</th><th>Outcome</th></tr>}
@@ -190,7 +192,9 @@ export default function ImportProgramme() {
                     <tr key={r.line} className={`ci-${r.action}`}>
                       <td className="small">{r.line}</td>
                       {kind === "applications" && (() => { const x = r as AppRow; return <>
-                        <td>{x.code || <em className="muted">empty</em>}</td><td>{x.name}</td><td className="small">{x.criticality}</td></>; })()}
+                        <td>{x.code || <em className="muted">empty</em>}</td><td>{x.name}</td><td className="small">{x.criticality}</td>
+                        <td className="small">{[x.test_manager && `Test manager ${x.test_manager}`, x.business_owner && `Business owner ${x.business_owner}`,
+                          x.technical_lead && `Technical lead ${x.technical_lead}`].filter(Boolean).map((t) => <div key={t as string}>{t}</div>)}</td></>; })()}
                       {kind === "tests" && (() => { const x = r as TestRow; return <>
                         <td><span className="xs muted">{x.ref} </span>{x.title || <em className="muted">empty</em>}
                           <div className="sub">{[x.category, x.criticality].filter(Boolean).join(", ")}</div></td>

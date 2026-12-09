@@ -160,6 +160,12 @@ def create_event(ctx: Ctx, data: dict, *, series: tuple | None = None) -> dict:
     if end <= start:
         raise Unprocessable("planned_end_at must be after planned_start_at")
     _validate_tz(data.get("timezone", "UTC"))
+    from . import applications
+    default_manager, invite = applications.defaults_for(ctx, list(data.get("business_service_ids") or []))
+    if data.get("test_manager_user_id"):
+        applications.check_person(ctx, data["test_manager_user_id"], "Test manager", manager=True)
+    else:
+        data = {**data, "test_manager_user_id": default_manager}
     conflicts = schedule_conflicts(ctx, start, end, manager=data.get("test_manager_user_id"),
                                    service_ids=data.get("business_service_ids") or None)
     override = _blackout_gate(ctx, conflicts, data.get("blackout_override_reason"))
@@ -191,6 +197,7 @@ def create_event(ctx: Ctx, data: dict, *, series: tuple | None = None) -> dict:
         _instantiate_template(ctx, ev, tpl)
     for svc in data.get("business_service_ids", []):
         add_scope_item(ctx, ev["id"], {"business_service_id": svc})
+    applications.invite_owners(ctx, ev, invite)
     notifications.enqueue(ctx, "announcement", event=ev, recipients=[ev["owner_user_id"]],
                           subject=f"[{code}] Test created: {ev['title']}", body="A new test has been registered.",
                           dedupe=f"{ev['id']}:created")
@@ -274,8 +281,13 @@ def get_event_overview(ctx: Ctx, event_id: UUID) -> dict:
         st = t("test_event_series")
         meta = ctx.conn.execute(select(st.c.title, st.c.frequency).where(st.c.id == ev["series_id"])).mappings().first()
         series = {**dict(meta), "occurrences": siblings(ctx, ev["series_id"])} if meta else None
+    u = t("users")
+    gone = [{"role": label, "name": r.display_name} for label, uid in (("Test manager", ev["test_manager_user_id"]),
+                                                                     ("Owner", ev["owner_user_id"]))
+            for r in ctx.conn.execute(select(u.c.display_name).where(and_(
+                u.c.id == uid, (u.c.left_at.isnot(None)) | (~u.c.is_active))))] if not ctx.me.is_external else []
     return {**ev, "series": series, "allowed_actions": lc.allowed_actions(S(ev["lifecycle_status"])),
-            "can_manage": authz.can_manage_event(ctx, ev),
+            "can_manage": authz.can_manage_event(ctx, ev), "people_left": gone,
             "execution": _execution(ctx, ev),
             "readiness": gate.__dict__, "activity_counts": act, "open_blockers": blockers,
             "go_decision_valid": valid_approval(ctx, event_id, AT.GO_NO_GO) is not None,
@@ -296,6 +308,9 @@ def update_event(ctx: Ctx, event_id: UUID, data: dict) -> dict:
     if status in lc.TERMINAL:
         raise Conflict(f"Event is {status}; it can no longer be edited")
     changes = {k: data[k] for k in EDITABLE_FIELDS if k in data and data[k] != ev[k]}
+    if changes.get("test_manager_user_id"):
+        from .applications import check_person
+        check_person(ctx, changes["test_manager_user_id"], "Test manager", manager=True)
     resched = any(k in data and data[k] is not None and data[k] != ev[k]
                   for k in ("planned_start_at", "planned_end_at", "timezone"))
     if resched:
@@ -323,6 +338,17 @@ def update_event(ctx: Ctx, event_id: UUID, data: dict) -> dict:
     old_v, new_v = audit.diff(ev, new)
     audit.record(ctx, "event.rescheduled" if resched else "event.updated", "Event", event_id,
                  event_id=event_id, old=old_v, new={**new_v, "reason": data.get("reschedule_reason")})
+    if "test_manager_user_id" in changes:
+        names = {r.id: r.display_name for r in ctx.conn.execute(select(t("users").c.id, t("users").c.display_name).where(
+            t("users").c.id.in_([x for x in (ev["test_manager_user_id"], new["test_manager_user_id"]) if x])))}
+        why = (data.get("manager_change_reason") or "").strip()
+        log(ctx, event_id, "Status", f"Test manager changed from {names.get(ev['test_manager_user_id'], 'nobody')} to "
+            f"{names.get(new['test_manager_user_id'], 'nobody')} by {ctx.me.display_name}" + (f". Reason: {why}" if why else ""))
+        if new["test_manager_user_id"]:
+            notifications.enqueue(ctx, "assignment", event=new, recipients=[new["test_manager_user_id"]],
+                                  subject=f"[{new['event_code']}] You are now the test manager: {new['title']}",
+                                  body=f"{ctx.me.display_name} made you the test manager of this test." + (f" Reason: {why}" if why else ""),
+                                  dedupe=f"{event_id}:manager:{new['test_manager_user_id']}:{new['version']}")
     if resched:
         if override:
             _record_blackout_override(ctx, new, data["blackout_override_reason"], conflicts)

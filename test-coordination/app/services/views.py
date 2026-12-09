@@ -110,8 +110,15 @@ def portfolio(ctx: Ctx, programme_id: UUID | None = None, horizon_days: int = 30
         "delayed": delayed, "upcoming": upcoming, "at_risk": at_risk, "overdue_activities": overdue,
         "acknowledgements": {"acknowledged": ack_stats[0], "pending": ack_stats[1], "overdue": ack_stats[2]},
         "open_findings_by_severity": findings, "workload": workload,
+        "people_left": _people_left(ctx),
         "data_as_of": n,   # §6: data freshness is displayed
     }
+
+
+def _people_left(ctx: Ctx) -> dict:
+    from .handover import attention
+    a = attention(ctx)
+    return {"count": a["count"], "tests": a["tests"][:20], "applications": a["applications"][:20]}
 
 
 def timeline(ctx: Ctx, event_id: UUID, limit: int = 500) -> list[dict]:

@@ -106,6 +106,11 @@ def dashboard(ctx: Ctx) -> dict:
                                   .where(and_(iss.c.event_id.in_(event_ids), ra.c.status.in_(("Open", "In Progress", "Submitted"))))):
             open_actions.setdefault(r.event_id, set()).add(r.id)
 
+    u = t("users")
+    pids = {s[c] for s in services for c in ("test_manager_user_id", "business_owner_user_id") if s.get(c)}
+    who = {r.id: {"id": r.id, "name": r.display_name, "left": bool(r.left_at or not r.is_active)}
+           for r in ctx.conn.execute(select(u.c.id, u.c.display_name, u.c.left_at, u.c.is_active)
+                                     .where(u.c.id.in_(pids)))} if pids else {}
     at = now()
     rows, counts = [], {k: 0 for k in ORDER}
     for s in services:
@@ -144,7 +149,9 @@ def dashboard(ctx: Ctx) -> dict:
             "status": status, "frequency_months": p["frequency_months"] if p else None, "due_at": due,
             "days_to_due": (due - at).days if due else None, "never_passed": passed is None,
             "last_test": _brief(last), "last_pass": _brief(passed), "next_test": _brief(nxt),
-            "targets": targets, "open_actions": len(actions), "tests": len(tests)})
+            "targets": targets, "open_actions": len(actions), "tests": len(tests),
+            "test_manager": who.get(s.get("test_manager_user_id")),
+            "business_owner": who.get(s.get("business_owner_user_id"))})
     rows.sort(key=lambda r: (ORDER[r["status"]], CRITICALITIES.index(r["criticality"]), r["days_to_due"] or 0, r["name"]))
     can_edit = not ctx.me.is_automation and ctx.me.has(*EDITORS)
     return {"as_of": at, "services": rows, "counts": counts, "total": len(rows),

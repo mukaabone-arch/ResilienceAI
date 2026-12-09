@@ -224,7 +224,7 @@ export default function NewTest() {
             <div className="form-row">
               <div className="field"><label htmlFor="tm">Test manager</label>
                 <select id="tm" className="select" value={f.test_manager_user_id} onChange={(e) => set("test_manager_user_id", e.target.value)}>
-                  <option value="">Choose later</option>
+                  <option value="">The application&apos;s test manager</option>
                   {managers.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
                 </select></div>
               <div className="field"><label htmlFor="own">Test owner</label>

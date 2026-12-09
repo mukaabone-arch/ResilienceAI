@@ -122,6 +122,63 @@ def business_services(ctx: Ctx = D):
     return calendar.business_services(ctx)
 
 
+@router.get("/applications", tags=["directory"], summary="Applications and the people accountable for each")
+def list_applications(ctx: Ctx = D):
+    from ..services import applications
+    return applications.list_applications(ctx)
+
+
+@router.post("/applications", status_code=201, tags=["directory"], summary="Add an application")
+def create_application(data: sc.ApplicationIn, ctx: Ctx = D):
+    from ..services import applications
+    return applications.create_application(ctx, data.model_dump())
+
+
+@router.patch("/applications/{service_id}", tags=["directory"],
+              summary="Change an application's name, criticality, test manager, business owner or technical lead")
+def update_application(service_id: UUID, data: sc.ApplicationPatch, ctx: Ctx = D):
+    from ..services import applications
+    return applications.update_application(ctx, service_id, data.model_dump(exclude_unset=True))
+
+
+@router.get("/people", tags=["people"], summary="Everyone, with how many open responsibilities each holds")
+def people_directory(q: str | None = None, ctx: Ctx = D):
+    from ..services import handover
+    return handover.people(ctx, q)
+
+
+@router.get("/people/attention", tags=["people"],
+            summary="Open tests and applications whose test manager, owner or named people have left")
+def people_attention(ctx: Ctx = D):
+    from ..services import handover
+    return handover.attention(ctx)
+
+
+@router.get("/people/{user_id}/holdings", tags=["people"], summary="Everything a person still holds")
+def people_holdings(user_id: UUID, ctx: Ctx = D):
+    from ..services import handover
+    return handover.holdings(ctx, user_id)
+
+
+@router.post("/people/{user_id}/handover", tags=["people"],
+             summary="Hand over a person's responsibilities to others (all or nothing, audited)")
+def people_handover(user_id: UUID, data: sc.HandoverIn, ctx: Ctx = D):
+    from ..services import handover
+    return handover.hand_over(ctx, user_id, [x.model_dump() for x in data.assignments], data.reason)
+
+
+@router.post("/people/{user_id}/left", tags=["people"], summary="Mark someone as having left the organisation")
+def people_left(user_id: UUID, data: sc.LeftIn, ctx: Ctx = D):
+    from ..services import handover
+    return handover.mark_left(ctx, user_id, data.reason, data.left_on)
+
+
+@router.post("/people/{user_id}/reinstate", tags=["people"], summary="Undo a mistaken 'left'")
+def people_reinstate(user_id: UUID, data: sc.ReasonIn, ctx: Ctx = D):
+    from ..services import handover
+    return handover.reinstate(ctx, user_id, data.reason)
+
+
 @router.get("/test-templates", tags=["templates"])
 def list_templates(ctx: Ctx = D):
     return calendar.templates(ctx)

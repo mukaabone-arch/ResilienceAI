@@ -918,3 +918,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .multi-option:hover { background: var(--panel-sunk); }
 .multi-option input { margin-top: 3px; }
 .dep-line { font-size: var(--t-xs); color: var(--ink-3); margin-top: 2px; }
+
+/* People and hand-over */
+.grid-people { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 960px) { .grid-people { grid-template-columns: 1fr; } }
+.people-list { max-height: 64vh; overflow-y: auto; }
+.people-list li { padding: 0; }
+.people-row { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; font: inherit; color: var(--ink);
+  background: none; border: 0; padding: 10px 16px; cursor: pointer; }
+.people-row .sub { display: block; }
+.people-row:hover { background: var(--action-tint, rgba(0, 0, 0, 0.03)); }
+.people-row[aria-pressed="true"] { background: var(--action-tint, rgba(0, 0, 0, 0.05)); box-shadow: inset 3px 0 0 var(--action); }
+.people-row:focus-visible { outline: 2px solid var(--action); outline-offset: -2px; }

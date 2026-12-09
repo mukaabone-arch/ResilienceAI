@@ -32,6 +32,8 @@ const ICONS: Record<string, ReactNode> = {
   "/reports": <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></>,
   "/command": <><path d="M4.5 18a8.5 8.5 0 1 1 15 0" /><path d="m12 13.5 4-4" /><circle cx="12" cy="14" r="1.3" /></>,
   "/coverage": <><path d="M12 3a9 9 0 1 0 9 9h-9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></>,
+  "/applications": <><rect x="3.5" y="4" width="7" height="7" rx="1.5" /><rect x="13.5" y="4" width="7" height="7" rx="1.5" /><rect x="3.5" y="14" width="7" height="7" rx="1.5" /><rect x="13.5" y="14" width="7" height="7" rx="1.5" /></>,
+  "/people": <><circle cx="9" cy="8" r="3.2" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0" /><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.5a5.2 5.2 0 0 1 2.5 4.5" /></>,
   "/help": <><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8" /><circle cx="12" cy="17.2" r="0.6" fill="currentColor" /></>,
   "/governance": <><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.2 7.5 9.5 4.3-1.3 7.5-5 7.5-9.5V6z" /><path d="m9 12 2.2 2.2L15.5 10" /></>,
 };
@@ -47,6 +49,8 @@ function NavIcon({ href }: { href: string }) {
 const PORTFOLIO_ROLES = ["EnterpriseProgrammeAdministrator", "DRProgrammeManager", "RiskCompliance", "SeniorManagement", "Auditor"];
 const COVERAGE_ROLES = ["EnterpriseProgrammeAdministrator", "DRProgrammeManager", "RiskCompliance", "SeniorManagement", "Auditor",
   "CISO", "ModelRiskCommittee", "TestManager"];
+const APPLICATION_ROLES = ["EnterpriseProgrammeAdministrator", "DRProgrammeManager", "TestManager", "RiskCompliance", "Auditor"];
+const PEOPLE_ROLES = ["EnterpriseProgrammeAdministrator", "DRProgrammeManager"];
 const GOVERNANCE_ROLES = ["ModelRiskCommittee", "CISO", "EnterpriseProgrammeAdministrator", "RiskCompliance", "Auditor", "DRProgrammeManager"];
 
 type AuthState =
@@ -163,6 +167,8 @@ function Shell({ children, sso = false, breakGlass }: { children: ReactNode; sso
     { href: "/reports", label: "Reports" },
     ...(isPortfolio ? [{ href: "/command", label: "Command centre" }] : []),
     ...(me?.roles?.some((r: string) => COVERAGE_ROLES.includes(r)) ? [{ href: "/coverage", label: "Coverage" }] : []),
+    ...(me?.roles?.some((r: string) => APPLICATION_ROLES.includes(r)) ? [{ href: "/applications", label: "Applications" }] : []),
+    ...(me?.roles?.some((r: string) => PEOPLE_ROLES.includes(r)) ? [{ href: "/people", label: "People" }] : []),
     ...(me?.roles?.some((r: string) => GOVERNANCE_ROLES.includes(r)) ? [{ href: "/governance", label: "Governance" }] : []),
     { href: "/help", label: "Help" },
   ];
