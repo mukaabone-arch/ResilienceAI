@@ -21,4 +21,4 @@ A banner at the top says **Read-only** with the site name and **Data as of** a t
 
 ## What you can't do
 
-Changes are refused with a message saying the site is read-only. Make changes on the primary site once it's back, or log them in the offline pack and enter them later.
+Changes are refused with a message saying the site is read-only. Make changes on the primary site once it's back, or log them in the Excel offline pack and import them then. See [Import progress recorded offline](/help/offline-progress).

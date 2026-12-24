@@ -610,6 +610,47 @@ and fails if the database is a replica while `READ_ONLY` is off.
 
 **Failback** is the same in reverse once the original site is rebuilt as a replica of the new primary.
 
+### Keeping ResilienceAI available at all times
+
+How available ResilienceAI is during an outage is set by how the bank hosts it. Choose the level per bank; each
+builds on the one before.
+
+| Level | What it needs | A server or zone fails | A whole site fails |
+|---|---|---|---|
+| 1. Standby, promoted by hand (above) | A replica and a read-only stack at the recovery site | Read-only until someone promotes the replica | Read-only until promoted; minutes to an hour, per the bank's runbook |
+| 2. High availability within the site | Two or more app replicas behind a load balancer; PostgreSQL with automatic failover (Patroni with a synchronous standby, or a managed database across availability zones) | Seconds, no data lost | As level 1 |
+| 3. Scripted cross-site failover | Level 2, plus one rehearsed command or pipeline that promotes the replica and moves the DNS name | Seconds | About 5 to 15 minutes; changes in the replica lag are lost |
+
+**Placement matters more than any level.** Host ResilienceAI where the DR test isn't switching anything over: a
+separate cloud region or account, or the bank's shared-services zone, never on the platform being failed over. A
+test then can't take its own coordination tool down.
+
+**Level 2, in practice.**
+- Run at least two `api` and two `web` replicas (any order: they keep no state between requests) and exactly one
+  `worker` (or the scheduler form, `python -m scripts.worker --once` every minute). Sessions are bearer tokens, so no
+  sticky sessions are needed.
+- Point `DATABASE_URL` and `WORKER_DATABASE_URL` at the cluster's writer endpoint (Patroni through HAProxy or
+  pgBouncer, or the managed service's writer address), never at a single host.
+- Keep one synchronous standby in the same site, so a switchover loses no committed change, and the asynchronous
+  replica at the recovery site as before.
+- Evidence storage is already highly available when it is S3 or a MinIO cluster with erasure coding.
+
+**Level 3, in practice.** Script the five failover steps above into one job the bank's operations team can run and
+has rehearsed: promote, set `READ_ONLY=off` and `SITE_ROLE=primary`, start `migrate`, `api`, `worker` and `web`, move
+the DNS name (short TTL, 60 seconds), then check `/health/deep`. Keep the decision with a person: the job runs when
+the DR procedure says so, not on a health check alone, so a network split can't leave two writable copies.
+
+**Why not two writable sites at once.** Running both sites read-write (multi-primary) is deliberately not supported:
+two copies taking changes in parallel can conflict, and the tamper-evident audit trail is a single hash chain that
+can only be extended in one place.
+
+**Work done while ResilienceAI was down or read-only.** Teams log it on the Excel offline pack (Done at, Done by,
+Notes). Once the primary is back, the test manager uses **Import offline progress** on the test's Overview tab: the
+activities complete at the times written in the pack, marked "Recorded offline", with the workbook attached as
+evidence and notes added to the timeline. It checks the pack belongs to the test (code and fingerprint), refuses times
+in the future or before a mandatory prerequisite finished, skips steps already done online, and imports all rows or
+none. API: `POST /api/v1/test-events/{id}/offline-progress/preview`, then `POST .../offline-progress`.
+
 ## Offline packs
 
 Each test has an offline pack (Overview tab, "Download PDF" or "Download Excel"): the window, managers, recovery targets and execution
@@ -620,8 +661,9 @@ credentials). When a test is marked ready, its participants are reminded to down
 The Excel workbook (`GET /api/v1/test-events/{id}/offline-pack.xlsx`) has the same content on separate sheets (Test,
 Contacts, Sequence, Readiness, Milestones), with filters, frozen headers and times in the test's time zone. The
 Sequence sheet adds blank "Done at", "Done by" and "Notes" columns so the team can log progress while the system is
-unreachable, then upload the file as evidence afterwards. Both formats share one fingerprint, so either counts as the
-current pack.
+unreachable. Afterwards the test manager imports it with **Import offline progress** (see "Keeping ResilienceAI
+available at all times"), which completes the activities at the times written in it. Both formats share one
+fingerprint, so either counts as the current pack.
 
 People add their own phone number from the offline-pack panel (`PUT /api/v1/me/contact`); administrators can set it
 when provisioning (`scripts.entra add-user ... --phone "+91 98200 12345"`). Each pack carries a fingerprint of its

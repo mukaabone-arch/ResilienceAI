@@ -933,3 +933,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .people-row:hover { background: var(--action-tint, rgba(0, 0, 0, 0.03)); }
 .people-row[aria-pressed="true"] { background: var(--action-tint, rgba(0, 0, 0, 0.05)); box-shadow: inset 3px 0 0 var(--action); }
 .people-row:focus-visible { outline: 2px solid var(--action); outline-offset: -2px; }
+
+/* Offline progress import, inside the offline pack panel */
+.op-import { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; gap: 12px; align-items: center;
+  justify-content: space-between; flex-wrap: wrap; }
+.op-import.open { display: block; }
+.op-import .input[type="file"] { max-width: 360px; }

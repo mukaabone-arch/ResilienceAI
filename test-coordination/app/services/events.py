@@ -595,7 +595,9 @@ def build_snapshot(ctx: Ctx, ev: dict) -> dict:
                           "active": s["is_active"], "acknowledged_at": s["acknowledged_at"]} for s in stake],
         "activities": [{"code": a["activity_code"], "title": a["title"], "status": a["status"],
                         "completed_at": a["completed_at"], "review": a["review_status"],
-                        "how": how_label(ctx, a), "mode": a["completed_mode"], "note": a["completed_note"]}
+                        "how": how_label(ctx, a), "mode": a["completed_mode"], "note": a["completed_note"],
+                        "offline": bool(a.get("recorded_offline")), "offline_done_by": a.get("offline_done_by"),
+                        "offline_entered_by": names.get(a.get("offline_entered_by"))}
                        for a in rows("test_activities", by_event, order=lambda tb: tb.c.activity_code)],
         "execution": {"mode_at_go_live": ev.get("mode_at_go_live"), "test_setting": ev.get("execution_mode"),
                       "test_reason": ev.get("execution_mode_reason")},

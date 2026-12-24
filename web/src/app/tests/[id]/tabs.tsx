@@ -99,7 +99,8 @@ export function OverviewTab(ctx: Ctx) {
         )}
         {(ev.objectives || ev.description) && <Panel title="Objectives"><p className="small">{ev.objectives || ev.description}</p></Panel>}
         <RecoveryTargets {...ctx} />
-        {!me.is_external && ev.lifecycle_status !== "Cancelled" && <OfflinePackPanel eventId={ev.id} code={ev.event_code} />}
+        {!me.is_external && ev.lifecycle_status !== "Cancelled" && <OfflinePackPanel eventId={ev.id} code={ev.event_code} timezone={ev.timezone}
+          canImport={ev.can_manage && ["Mobilising", "Readiness", "Ready", "Live", "Paused", "Closure"].includes(ev.lifecycle_status)} />}
         {!me.is_external && <TestModePanel eventId={ev.id} onChanged={ctx.reloadEvent} />}
       </div>
     </div>
@@ -209,6 +210,8 @@ export function ActivitiesTab(ctx: Ctx) {
                         {canEditDeps && <button type="button" className="btn quiet xs" onClick={() => editDeps(a)}>
                           {a.depends_on?.length ? "Change" : "Set what it waits for"}</button>}</div>)}
                     <RunbookLine a={a} mode={ev.execution?.mode} />
+                    {a.recorded_offline && <div className="rb-line"><span className="rb-tag">Offline</span>
+                      <span className="rb-soft">Done by {a.offline_done_by}, recorded in the offline pack</span></div>}
                     {!me.is_external && <RunRequest a={a} ev={ev} meId={me.user_id} run={run} />}</td>
                   <td>{a.owner_name ? <>{a.owner_name.replace(/ \(agent\)$/, "")}{/ \(agent\)$/.test(a.owner_name) && <span className="agent-tag">AI agent</span>}</>
                     : <span className="muted">Unassigned</span>}</td>

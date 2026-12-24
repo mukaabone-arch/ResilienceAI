@@ -288,6 +288,20 @@ def offline_pack(event_id: UUID, ctx: Ctx = D):
     return _file(data, name, "application/pdf")
 
 
+@router.post("/test-events/{event_id}/offline-progress/preview", tags=["offline"],
+             summary="Check a filled-in offline pack: which activities it would complete, and any problems (nothing is written)")
+async def offline_progress_preview(event_id: UUID, file: UploadFile = File(...), ctx: Ctx = D):
+    from ..services import offline_import as oi
+    return oi.preview(ctx, event_id, file.filename or "", await file.read(oi.MAX_BYTES + 1))
+
+
+@router.post("/test-events/{event_id}/offline-progress", tags=["offline"],
+             summary="Import progress recorded offline: activities completed at the times in the pack, all or nothing")
+async def offline_progress_import(event_id: UUID, file: UploadFile = File(...), ctx: Ctx = D):
+    from ..services import offline_import as oi
+    return oi.import_progress(ctx, event_id, file.filename or "", await file.read(oi.MAX_BYTES + 1), file.content_type)
+
+
 @router.get("/test-events/{event_id}/offline-pack.xlsx", tags=["reports"],
             summary="Offline pack as an Excel workbook, with columns to log progress while the system is unreachable")
 def offline_pack_xlsx(event_id: UUID, ctx: Ctx = D):

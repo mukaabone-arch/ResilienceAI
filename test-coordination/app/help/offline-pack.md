@@ -17,7 +17,7 @@ During a real disaster, ResilienceAI, email or chat may be unavailable. The offl
 
 The window, managers, recovery targets and execution mode; every person with role, team, email and phone; the activities in the order they can run, with owners and runbooks; readiness conditions; milestones; and the break-glass holders (names only).
 
-The Excel version has blank **Done at**, **Done by** and **Notes** columns on the Sequence sheet, to log progress offline and upload as evidence later.
+The Excel version has blank **Done at**, **Done by** and **Notes** columns on the Sequence sheet, to log progress offline. When ResilienceAI is back, the test manager imports it, and each step is recorded at the time written in the pack. See [Import progress recorded offline](/help/offline-progress).
 
 ## Keep it current
 

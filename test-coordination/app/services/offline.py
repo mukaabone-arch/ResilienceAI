@@ -358,7 +358,8 @@ def xlsx(ctx: Ctx, event_id: UUID) -> tuple[bytes, str]:
             x["status"], None, None, None] for i, x in enumerate(plan["sequence"], start=1)],
           [5, 10, 30, 36, 18, 16, 17, 17, 12, 22, 14, 17, 16, 36], dates=(7, 8), to_fill=(12, 13, 14),
           intro="In the order they can run: an activity starts once those in 'After' are done. "
-                "Fill in the yellow columns as you go, then upload this file as evidence when ResilienceAI is back.")
+                "Fill in the yellow columns as you go (Done at in the test's local time). When ResilienceAI is back, "
+                "the test manager imports this file on the test: Overview, Offline pack, Import offline progress.")
     sheet("Readiness", ["Ref", "Condition", "Owner", "Team", "Mandatory", "Status when made"],
           [[r["reference"] or "-", r["title"], r["owner"] or "Test manager", r["team"] or "-",
             "Yes" if r["mandatory"] else "No", r["status"]] for r in plan["readiness"]], [10, 50, 22, 24, 11, 16])
