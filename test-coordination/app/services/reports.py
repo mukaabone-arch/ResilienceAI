@@ -146,6 +146,13 @@ def closure_pdf(ctx: Ctx, event_id: UUID) -> tuple[bytes, str]:
                        [W * .6, W * .15, W * .25]))
 
     story.append(Paragraph("Activities", h2))
+    offline_steps = [a for a in rep["activities"] if a.get("offline")]
+    if offline_steps:
+        entered = sorted({a["offline_entered_by"] for a in offline_steps if a.get("offline_entered_by")})
+        story.append(Paragraph(f"{len(offline_steps)} activit{'y was' if len(offline_steps) == 1 else 'ies were'} done while "
+                               "ResilienceAI was unavailable and recorded in the offline pack, then entered"
+                               + (f" by {', '.join(entered)}" if entered else "") + ". Their completion times are the ones "
+                               "written in the pack; the pack is attached to each as evidence.", body))
     story.append(table(["Code", "Activity", "Status", "How it was done", "Completed"],
                        [[a["code"], a["title"] + (f" (note: {a['note']})" if a.get("note") else ""), a["status"],
                          a.get("how") or "-", _dt(a["completed_at"], tz)] for a in rep["activities"]] or [["", "None", "", "", ""]],

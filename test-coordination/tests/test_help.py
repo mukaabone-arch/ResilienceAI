@@ -18,6 +18,7 @@ QUESTIONS = [
     ("How do I import my existing checklist from Excel?", "readiness"),
     ("How do I upload tests for 100 applications from Excel?", "import-programme"),
     ("What happens if a test manager leaves the bank?", "handover"),
+    ("How do I upload the offline pack after the system was down?", "offline-progress"),
     ("Who is the business owner of an application?", "applications"),
     ("who can approve the go decision", "go-decision"),
     ("Can a test manager approve their own test?", "go-decision"),

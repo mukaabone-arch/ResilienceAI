@@ -443,6 +443,8 @@ def how_label(ctx: Ctx, act: dict) -> str | None:
     how = act.get("completed_how")
     if not how:
         return None
+    if act.get("recorded_offline"):
+        return f"Offline, by {act.get('offline_done_by') or 'unknown'}" + ("" if how == "Manual" else f" ({HOW.get(how, how).lower()})")
     if how != "Runbook":
         return HOW[how]
     ru, u, ap = t("automation_runs"), t("users"), t("autonomy_policies")
